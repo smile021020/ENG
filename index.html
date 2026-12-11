@@ -128,13 +128,28 @@ function makeUtterance(text, lang){
   if(!hasVoice(lang)){ notify("No " + accentName(lang) + " voice on this device"); return null; }
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = lang; u.rate = 0.8;
+  u.lang = lang; u.rate = curRate();
   const v = speechSynthesis.getVoices().find(x => x.lang.replace("_","-").toLowerCase() === lang.toLowerCase());
   if(v) u.voice = v;
   return u;
 }
+// speaking speed: normal = 0.8, slow = 0.5 (browser speech rate)
+let slow = false;
+function curRate(){ return slow ? 0.5 : 0.8; }
+function refreshSpeedBtns(){
+  document.querySelectorAll(".speedbtn").forEach(b => {
+    b.textContent = slow ? "🐢 Slow" : "🐇 Normal";
+  });
+}
+function toggleSpeed(){
+  slow = !slow;
+  refreshSpeedBtns();
+}
 function say(text, lang){
   hlId++;
+  reading = false;
+  hlPaused = false;
+  setPauseLabel();
   const u = makeUtterance(text, lang);
   if(u) speechSynthesis.speak(u);
 }
@@ -142,7 +157,29 @@ function say(text, lang){
 /* ---------- read aloud with the current word lit up ----------
    Most browsers report word boundaries while speaking. Some voices (often on iPad) do not,
    so if no boundary arrives soon, a timer estimate lights the words instead. */
-let hlId = 0, hlTimer = null;
+let hlId = 0, hlTimer = null, reading = false, hlPaused = false, pauseBtn = null;
+function setPauseLabel(){
+  if(pauseBtn) pauseBtn.textContent = hlPaused ? "▶ Resume" : "⏸ Pause";
+}
+function stopReading(){
+  hlId++;
+  clearTimeout(hlTimer);
+  reading = false;
+  hlPaused = false;
+  try{ if("speechSynthesis" in window) speechSynthesis.cancel(); }catch(e){}
+  setPauseLabel();
+}
+function togglePause(){
+  if(!("speechSynthesis" in window)) return;
+  if(hlPaused){
+    hlPaused = false;
+    try{ speechSynthesis.resume(); }catch(e){}
+  } else if(reading){
+    hlPaused = true;
+    try{ speechSynthesis.pause(); }catch(e){}
+  }
+  setPauseLabel();
+}
 function lightWord(spans, i){
   spans.forEach((s, k) => s.el.classList.toggle("on", k === i));
 }
@@ -154,8 +191,11 @@ function lightAtChar(spans, c){
 function readAloud(text, lang, spans){
   const my = ++hlId;
   clearTimeout(hlTimer);
+  hlPaused = false;
+  setPauseLabel();
   const u = makeUtterance(text, lang);
-  if(!u) return;
+  if(!u){ reading = false; return; }
+  reading = true;
   let gotBoundary = false;
   u.onboundary = ev => {
     if(my !== hlId) return;
@@ -164,7 +204,15 @@ function readAloud(text, lang, spans){
     clearTimeout(hlTimer);
     lightAtChar(spans, ev.charIndex);
   };
-  const finish = () => { if(my === hlId){ clearTimeout(hlTimer); lightWord(spans, -1); } };
+  const finish = () => {
+    if(my === hlId){
+      clearTimeout(hlTimer);
+      lightWord(spans, -1);
+      reading = false;
+      hlPaused = false;
+      setPauseLabel();
+    }
+  };
   u.onend = finish;
   u.onerror = finish;
   speechSynthesis.speak(u);
@@ -172,9 +220,10 @@ function readAloud(text, lang, spans){
     if(my !== hlId || gotBoundary) return;
     const step = i => {
       if(my !== hlId || gotBoundary) return;
+      if(hlPaused){ hlTimer = setTimeout(() => step(i), 150); return; }
       if(i >= spans.length){ lightWord(spans, -1); return; }
       lightWord(spans, i);
-      hlTimer = setTimeout(() => step(i + 1), 240 + 75 * spans[i].el.textContent.length);
+      hlTimer = setTimeout(() => step(i + 1), (240 + 75 * spans[i].el.textContent.length) * (0.8 / curRate()));
     };
     step(0);
   }, 700);
@@ -616,6 +665,8 @@ function startChapter(i){
 }
 
 function renderStory(){
+  stopReading();
+  pauseBtn = null;
   if(phase === "story") renderPage();
   else if(phase === "quiz") renderQuiz();
   else if(phase === "chapterEnd") renderChapterEnd();
@@ -664,6 +715,12 @@ function renderPage(){
   readUk.dataset.lang = "en-GB";
   readUk.onclick = () => readAloud(plainSentence(p.text), "en-GB", spans);
   r1.appendChild(readUk);
+  pauseBtn = el("button", "btn", "⏸ Pause");
+  pauseBtn.onclick = togglePause;
+  r1.appendChild(pauseBtn);
+  const spd = el("button", "btn speedbtn", slow ? "🐢 Slow" : "🐇 Normal");
+  spd.onclick = toggleSpeed;
+  r1.appendChild(spd);
   right.appendChild(r1);
 
   const r2 = el("div", "row");
@@ -850,6 +907,11 @@ function showLetter(letter){
   lb.style.cssText = "display:block;margin:0 auto 8px";
   lb.onclick = () => say(letter, "en-US");
   card.appendChild(lb);
+  const sp = el("button", "btn sm speedbtn", slow ? "🐢 Slow" : "🐇 Normal");
+  sp.style.cssText = "display:block;margin:0 auto 8px";
+  sp.onclick = toggleSpeed;
+  card.appendChild(sp);
+  refreshSpeedBtns();
   card.appendChild(el("p", "big", letter + " " + letter.toLowerCase()));
   DATA[letter].forEach(([word, emoji]) => {
     const row = el("div", "w");
