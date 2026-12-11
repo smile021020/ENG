@@ -51,6 +51,22 @@ h1{text-align:center;color:var(--pink);margin:2px 0 6px;font-size:28px}
 #tabs button.on{background:var(--pink);color:#fff}
 .w{display:flex;align-items:center;gap:10px;border-top:1px solid #eee;padding:10px 0;flex-wrap:wrap}
 .e{font-size:48px}.t{font-size:28px;flex:1;min-width:120px}
+.topbar{position:relative;display:flex;align-items:center;justify-content:center;min-height:44px;margin-bottom:4px;padding:0 52px}
+.topbar .dots,.topbar .qhead{margin:0}
+.opts{position:absolute;right:0;top:0}
+.gear{width:44px;height:44px;border-radius:50%;border:2px solid var(--soft);background:#fff;font-size:22px;cursor:pointer;padding:0}
+.pop{position:absolute;right:0;top:50px;z-index:8;background:#fff;border:2px solid var(--soft);border-radius:18px;padding:8px 14px;box-shadow:0 6px 18px #0003;width:max-content;max-width:min(520px,calc(100vw - 32px))}
+.prow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.plab{font-size:16px;color:#777;min-width:64px}
+.pop .chips{margin:0;justify-content:flex-start}
+.choice.lt{width:150px;height:112px;font-size:44px;font-weight:bold;color:var(--pink)}
+.scene.bigpic svg{max-width:220px;max-height:200px;width:auto;height:200px;overflow:visible}
+.bigbtn{font-size:26px;padding:16px 36px;border-radius:22px}
+.homebtns{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin:10px 0 6px}
+.homebtns .btn{font-size:28px;padding:18px 34px;border-radius:24px;min-width:200px}
+.homebtns .btn.tchr{background:#fff;border:2px solid var(--soft);font-size:20px;min-width:0;padding:12px 22px;align-self:center}
+.hometitle{text-align:center;font-size:34px;color:var(--pink);font-weight:bold;margin:2px 0 0}
+.homesub{text-align:center;font-size:22px;margin:2px 0 6px}
 .wd{border-radius:8px;padding:0 3px;transition:background .12s}
 .wd.on{background:#ffe066}
 .wd.tg{color:var(--pink);font-weight:bold;font-size:36px}
@@ -87,12 +103,13 @@ h1{text-align:center;color:var(--pink);margin:2px 0 6px;font-size:28px}
 </style></head><body>
 <h1>Webby's ABC Adventure</h1>
 <div class="nav">
-  <button id="navStory" class="on">Story</button>
+  <button id="navHome" class="on">🏠 Home</button>
+  <button id="navStory">Story</button>
   <button id="navAbc">ABC</button>
-  <button id="navTeach">Teacher</button>
 </div>
 
-<div id="storyPanel" class="panel"></div>
+<div id="homePanel" class="panel"></div>
+<div id="storyPanel" class="panel hidden"></div>
 <div id="teachPanel" class="panel hidden"></div>
 <div id="sheet"></div>
 <div id="abcPanel" class="panel hidden">
@@ -159,7 +176,7 @@ function say(text, lang){
    so if no boundary arrives soon, a timer estimate lights the words instead. */
 let hlId = 0, hlTimer = null, reading = false, hlPaused = false, pauseBtn = null;
 function setPauseLabel(){
-  if(pauseBtn) pauseBtn.textContent = hlPaused ? "▶ Resume" : "⏸ Pause";
+  if(pauseBtn) pauseBtn.textContent = !reading ? "📖 Read" : (hlPaused ? "▶ Resume" : "⏸ Pause");
 }
 function stopReading(){
   hlId++;
@@ -196,6 +213,7 @@ function readAloud(text, lang, spans){
   const u = makeUtterance(text, lang);
   if(!u){ reading = false; return; }
   reading = true;
+  setPauseLabel();
   let gotBoundary = false;
   u.onboundary = ev => {
     if(my !== hlId) return;
@@ -624,8 +642,9 @@ if(kids.indexOf(who) < 0) who = kids[0];
 let LOG = loadKey(LOGKEY);
 if(!Array.isArray(LOG)) LOG = [];
 // one entry per quiz question: ok = right on the first tap, n = wrong taps before the right one
-function logAnswer(p, ok, n){
-  LOG.push({s: who, t: Date.now(), l: p.letter, w: p.word, ok: ok, n: n});
+function logAnswer(p, ok, n, mode){
+  // m: "P" = picture question, "L" = letter question
+  LOG.push({s: who, t: Date.now(), l: p.letter, w: p.word, ok: ok, n: n, m: mode || "P"});
   saveKey(LOGKEY, LOG);
 }
 
@@ -669,6 +688,7 @@ function renderStory(){
   pauseBtn = null;
   if(phase === "story") renderPage();
   else if(phase === "quiz") renderQuiz();
+  else if(phase === "quiz2") renderLetterQuiz();
   else if(phase === "chapterEnd") renderChapterEnd();
   else renderEnd();
   refreshAccents();
@@ -688,12 +708,14 @@ function chipsEl(){
 function renderPage(){
   const root = document.getElementById("storyPanel");
   root.innerHTML = "";
-  root.appendChild(chipsEl());
+  const top = el("div", "topbar");
   const dots = el("div", "dots");
   for(let i = CH[ch][0]; i < CH[ch][1]; i++){
     dots.appendChild(el("div", "dot" + (i < idx ? " done" : (i === idx ? " now" : "")), PAGES[i].letter));
   }
-  root.appendChild(dots);
+  top.appendChild(dots);
+  top.appendChild(optionsEl("story"));
+  root.appendChild(top);
 
   const p = PAGES[idx];
   const cols = el("div", "cols");
@@ -708,19 +730,14 @@ function renderPage(){
   left.appendChild(story);
 
   const r1 = el("div", "row");
-  const read = el("button", "btn main", "📖 Read");
-  read.onclick = () => readAloud(plainSentence(p.text), "en-US", spans);
+  // one button: Read, then Pause while it reads, then Resume
+  const read = el("button", "btn main bigbtn", "📖 Read");
+  read.onclick = () => {
+    if(reading) togglePause();
+    else readAloud(plainSentence(p.text), voice, spans);
+  };
+  pauseBtn = read;
   r1.appendChild(read);
-  const readUk = el("button", "btn accent", "📖 UK");
-  readUk.dataset.lang = "en-GB";
-  readUk.onclick = () => readAloud(plainSentence(p.text), "en-GB", spans);
-  r1.appendChild(readUk);
-  pauseBtn = el("button", "btn", "⏸ Pause");
-  pauseBtn.onclick = togglePause;
-  r1.appendChild(pauseBtn);
-  const spd = el("button", "btn speedbtn", slow ? "🐢 Slow" : "🐇 Normal");
-  spd.onclick = toggleSpeed;
-  r1.appendChild(spd);
   right.appendChild(r1);
 
   const r2 = el("div", "row");
@@ -742,12 +759,98 @@ function renderPage(){
     }
     renderStory();
   };
+  const atFirst = idx === 0;
+  const back = el("button", "btn", "⬅️ Back");
+  back.disabled = atFirst;
+  back.onclick = () => {
+    if(idx > CH[ch][0]){ idx--; }
+    else if(ch > 0){ ch--; idx = CH[ch][1] - 1; }
+    renderStory();
+  };
+  r3.appendChild(back);
   r3.appendChild(next);
   right.appendChild(r3);
 
   cols.appendChild(left);
   cols.appendChild(right);
   root.appendChild(cols);
+}
+
+// leave the quiz for the home page. Two taps (ask first) so an accidental touch does nothing.
+function leaveQuiz(){
+  phase = "story";
+  idx = CH[ch][0];
+  chStars[ch] = 0;
+  renderStory();
+  setMode("home");
+}
+// a button that asks "are you sure?" first. Used for anything a stray touch must not trigger.
+function confirmRow(askLabel, question, yesLabel, onYes){
+  const bar = el("div", "prow");
+  const ask = el("button", "btn sm", askLabel);
+  const q = el("span", "plab", question);
+  const yes = el("button", "btn sm main", yesLabel);
+  const no = el("button", "btn sm", "No");
+  let timer = null;
+  const show = on => {
+    ask.style.display = on ? "none" : "";
+    q.style.display = on ? "" : "none";
+    yes.style.display = on ? "" : "none";
+    no.style.display = on ? "" : "none";
+    clearTimeout(timer);
+    if(on) timer = setTimeout(() => show(false), 5000);
+  };
+  ask.onclick = () => show(true);
+  no.onclick = () => show(false);
+  yes.onclick = onYes;
+  bar.appendChild(ask);
+  bar.appendChild(q);
+  bar.appendChild(yes);
+  bar.appendChild(no);
+  show(false);
+  return bar;
+}
+
+// the gear: voice, speed and the "go back" actions live here, out of the child's way
+let voice = "en-US";
+function optionsEl(kind){
+  const wrap = el("div", "opts");
+  const gear = el("button", "gear", "⚙️");
+  gear.setAttribute("aria-label", "Settings");
+  const pop = el("div", "pop hidden");
+  gear.onclick = () => pop.classList.toggle("hidden");
+
+  const vr = el("div", "prow");
+  vr.appendChild(el("span", "plab", "Voice"));
+  const vbtns = ACCENTS.map(a => {
+    const b = el("button", "btn sm accent", a[0]);
+    b.dataset.lang = a[1];
+    b.onclick = () => { voice = a[1]; paint(); };
+    vr.appendChild(b);
+    return b;
+  });
+  const paint = () => vbtns.forEach(b => b.classList.toggle("main", b.dataset.lang === voice));
+  paint();
+  pop.appendChild(vr);
+
+  const sr = el("div", "prow");
+  sr.appendChild(el("span", "plab", "Speed"));
+  sr.appendChild(el("button", "btn sm speedbtn", slow ? "🐢 Slow" : "🐇 Normal"));
+  sr.lastChild.onclick = toggleSpeed;
+  pop.appendChild(sr);
+
+  if(kind === "story"){
+    const cr = el("div", "prow");
+    cr.appendChild(el("span", "plab", "Chapter"));
+    cr.appendChild(chipsEl());
+    pop.appendChild(cr);
+    pop.appendChild(confirmRow("⏮ First page", "Go back to A?", "Yes", () => startChapter(0)));
+  } else {
+    pop.appendChild(confirmRow("🏠 Back to start", "Leave the quiz?", "Yes, go home", leaveQuiz));
+  }
+  wrap.appendChild(gear);
+  wrap.appendChild(pop);
+  return wrap;
 }
 
 function renderQuiz(){
@@ -758,7 +861,10 @@ function renderQuiz(){
   wrongTaps = 0;
   const p = PAGES[qOrder[qi]];
 
-  root.appendChild(el("div", "qhead", "Quiz time!  " + (qi + 1) + " / " + qOrder.length));
+  const qtop = el("div", "topbar");
+  qtop.appendChild(el("div", "qhead", "Quiz time!  " + (qi + 1) + " / " + qOrder.length));
+  qtop.appendChild(optionsEl("quiz"));
+  root.appendChild(qtop);
 
   const cols = el("div", "cols");
   const left = el("div", "col");
@@ -772,7 +878,7 @@ function renderQuiz(){
   right.appendChild(el("div", "prompt", "Listen. Tap the right picture!"));
   const lr = el("div", "row");
   const listen = el("button", "btn main", "🔊 Listen");
-  listen.onclick = () => say(p.word, "en-US");
+  listen.onclick = () => say(p.word, voice);
   lr.appendChild(listen);
   right.appendChild(lr);
 
@@ -781,6 +887,84 @@ function renderQuiz(){
     const b = el("button", "choice");
     b.innerHTML = iconSvg(key);
     b.onclick = () => pick(b, key === p.key, p);
+    ch2.appendChild(b);
+  });
+  right.appendChild(ch2);
+
+  const fb = el("div", "fb");
+  fb.id = "fb";
+  right.appendChild(fb);
+
+  const nr = el("div", "row");
+  const next = el("button", "btn main", qi === qOrder.length - 1 ? "Finish ➡️" : "Next ➡️");
+  next.id = "nextBtn";
+  next.disabled = true;
+  next.onclick = () => {
+    qi++;
+    if(qi >= qOrder.length){
+      // part 2 of the chapter quiz: picture -> first letter
+      phase = "quiz2";
+      qOrder = shuffle(PAGES.map((x, i) => i).slice(CH[ch][0], CH[ch][1]).filter(i => PAGES[i].letter !== "X"));
+      qi = 0;
+    }
+    renderStory();
+  };
+  nr.appendChild(next);
+  right.appendChild(nr);
+
+  cols.appendChild(left);
+  cols.appendChild(right);
+  root.appendChild(cols);
+
+  setTimeout(() => say(p.word, voice), 250);
+}
+
+/* ---------- quiz part 2: a picture, two letters, which one does the word start with? ----------
+   X is left out: the story teaches "X is for Box", and Box starts with B. */
+const CONF = [["b","d"],["p","q"],["m","n"],["u","v"],["v","w"],["i","l"],["i","j"],["g","q"],["h","n"],["f","t"],["o","q"],["c","e"]];
+function confusable(a, b){
+  a = a.toLowerCase(); b = b.toLowerCase();
+  return CONF.some(p => (p[0] === a && p[1] === b) || (p[0] === b && p[1] === a));
+}
+// a wrong letter from the letters taught so far, never one that looks like the right one
+function letterDistractor(p){
+  const pool = PAGES.slice(0, CH[ch][1]).map(x => x.letter)
+    .filter(L => L !== p.letter && L !== "X" && !confusable(L, p.letter));
+  return shuffle(pool)[0];
+}
+function renderLetterQuiz(){
+  const root = document.getElementById("storyPanel");
+  root.innerHTML = "";
+  solved = false;
+  triedWrong = false;
+  wrongTaps = 0;
+  const p = PAGES[qOrder[qi]];
+
+  const qtop = el("div", "topbar");
+  qtop.appendChild(el("div", "qhead", "Letter time!  " + (qi + 1) + " / " + qOrder.length));
+  qtop.appendChild(optionsEl("quiz"));
+  root.appendChild(qtop);
+
+  const cols = el("div", "cols");
+  const left = el("div", "col");
+  const right = el("div", "col");
+
+  const pic = el("div", "scene bigpic");
+  pic.id = "scene";
+  pic.innerHTML = iconSvg(p.key);
+  left.appendChild(pic);
+
+  right.appendChild(el("div", "prompt", "Which letter does it start with?"));
+  const lr = el("div", "row");
+  const listen = el("button", "btn main", "🔊 Listen");
+  listen.onclick = () => say(p.word, voice);
+  lr.appendChild(listen);
+  right.appendChild(lr);
+
+  const ch2 = el("div", "choices");
+  shuffle([p.letter, letterDistractor(p)]).forEach(L => {
+    const b = el("button", "choice lt", L + " " + L.toLowerCase());
+    b.onclick = () => pickLetter(b, L === p.letter, p);
     ch2.appendChild(b);
   });
   right.appendChild(ch2);
@@ -805,7 +989,34 @@ function renderQuiz(){
   cols.appendChild(right);
   root.appendChild(cols);
 
-  setTimeout(() => say(p.word, "en-US"), 250);
+  setTimeout(() => say(p.word, voice), 250);
+}
+
+function pickLetter(btn, correct, p){
+  if(solved) return;
+  const fb = document.getElementById("fb");
+  if(correct){
+    solved = true;
+    btn.classList.add("ok");
+    if(!triedWrong) chStars[ch]++;
+    logAnswer(p, !triedWrong, wrongTaps, "L");
+    fb.textContent = p.word + " starts with " + p.letter + "! ⭐";
+    document.getElementById("nextBtn").disabled = false;
+    say(p.letter + " for " + p.word, "en-US");
+  } else {
+    triedWrong = true;
+    wrongTaps++;
+    btn.classList.add("bad");
+    fb.textContent = "Try again!";
+    setTimeout(() => btn.classList.remove("bad"), 500);
+    say(p.word, voice);
+  }
+}
+
+// how many stars a chapter can give: one per picture question plus one per letter question
+function chapterMax(i){
+  const pages = PAGES.slice(CH[i][0], CH[i][1]);
+  return pages.length + pages.filter(p => p.letter !== "X").length;
 }
 
 function pick(btn, correct, p){
@@ -833,7 +1044,7 @@ function pick(btn, correct, p){
 function renderChapterEnd(){
   const root = document.getElementById("storyPanel");
   root.innerHTML = "";
-  const n = CH[ch][1] - CH[ch][0];
+  const n = chapterMax(ch);
   const scene = el("div", "scene");
   scene.innerHTML = quizScene("happy");
   root.appendChild(scene);
@@ -856,7 +1067,7 @@ function renderEnd(){
   const scene = el("div", "scene");
   scene.innerHTML = quizScene("happy");
   root.appendChild(scene);
-  root.appendChild(el("div", "story", "Great job! " + totalStars() + " / " + PAGES.length + " stars!"));
+  root.appendChild(el("div", "story", "Great job! " + totalStars() + " / " + CH.reduce((s, c, i) => s + chapterMax(i), 0) + " stars!"));
   root.appendChild(el("div", "starsrow", "⭐".repeat(totalStars())));
   root.appendChild(el("div", "story", "The End. Oink oink!"));
   const row = el("div", "row");
@@ -977,7 +1188,8 @@ function renderTeacher(){
     root.appendChild(el("div", "", mine.length + " answers, " + pct(okN, mine.length) + "% right on the first tap. Last played " + fmtDate(last) + "."));
     const by = {};
     mine.forEach(x => {
-      const o = by[x.w] || (by[x.w] = {w: x.w, l: x.l, n: 0, ok: 0, wrong: 0});
+      const key = x.w + "|" + (x.m || "P");
+      const o = by[key] || (by[key] = {w: x.w, l: x.l, m: x.m || "P", n: 0, ok: 0, wrong: 0});
       o.n++; if(x.ok) o.ok++; o.wrong += x.n;
     });
     const rows = Object.keys(by).map(k => by[k]);
@@ -988,7 +1200,7 @@ function renderTeacher(){
     tbl.appendChild(hd);
     rows.forEach(o => {
       const tr = el("tr");
-      tr.appendChild(el("td", "", o.l + " · " + o.w));
+      tr.appendChild(el("td", "", o.l + " · " + o.w + (o.m === "L" ? " (letter)" : "")));
       tr.appendChild(el("td", "", String(o.n)));
       tr.appendChild(el("td", "", o.ok + " / " + o.n));
       const weak = pct(o.ok, o.n) < 60;
@@ -1055,22 +1267,46 @@ function plainSentenceBlank(text){
   return text.slice(0, a) + '<span class="blank"></span>' + text.slice(b + 1);
 }
 
+function renderHome(){
+  const root = document.getElementById("homePanel");
+  root.innerHTML = "";
+  const scene = el("div", "scene");
+  scene.innerHTML = quizScene("happy");
+  root.appendChild(scene);
+  root.appendChild(el("div", "hometitle", "Hi! I’m Webby!"));
+  root.appendChild(el("div", "homesub", "Let’s learn A to Z."));
+  const row = el("div", "homebtns");
+  const story = el("button", "btn main", "📖 Story");
+  story.onclick = () => setMode("story");
+  const abc = el("button", "btn", "🔤 ABC");
+  abc.onclick = () => setMode("abc");
+  const teach = el("button", "btn tchr", "Teacher");
+  teach.onclick = () => setMode("teach");
+  row.appendChild(story);
+  row.appendChild(abc);
+  row.appendChild(teach);
+  root.appendChild(row);
+}
+
 function setMode(mode){
+  stopReading();
+  document.getElementById("homePanel").classList.toggle("hidden", mode !== "home");
+  document.getElementById("navHome").className = mode === "home" ? "on" : "";
   document.getElementById("storyPanel").classList.toggle("hidden", mode !== "story");
   document.getElementById("abcPanel").classList.toggle("hidden", mode !== "abc");
   document.getElementById("teachPanel").classList.toggle("hidden", mode !== "teach");
   document.getElementById("navStory").className = mode === "story" ? "on" : "";
   document.getElementById("navAbc").className = mode === "abc" ? "on" : "";
-  document.getElementById("navTeach").className = mode === "teach" ? "on" : "";
   if(mode === "teach") renderTeacher();
 }
+document.getElementById("navHome").onclick = () => setMode("home");
 document.getElementById("navStory").onclick = () => setMode("story");
 document.getElementById("navAbc").onclick = () => setMode("abc");
-document.getElementById("navTeach").onclick = () => setMode("teach");
 
 if("speechSynthesis" in window){ speechSynthesis.onvoiceschanged = refreshAccents; }
 showLetter("A");
 renderStory();
-setMode("story");
+renderHome();
+setMode("home");
 </script>
 </body></html>
