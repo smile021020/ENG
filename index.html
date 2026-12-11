@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Webby's ABC Adventure</title>
+<style>
+:root{--pink:#e0568a;--soft:#ffb3d1;--bg:#fff4f8}
+*{box-sizing:border-box}
+body{font-family:"Segoe UI",system-ui,sans-serif;background:var(--bg);margin:0;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));color:#444}
+h1{text-align:center;color:var(--pink);margin:2px 0 6px;font-size:28px}
+.nav{display:flex;gap:8px;justify-content:center;margin-bottom:8px}
+.nav button{font-size:18px;padding:8px 22px;border-radius:24px;border:2px solid var(--pink);background:#fff;color:var(--pink);cursor:pointer}
+.nav button.on{background:var(--pink);color:#fff}
+.panel{max-width:960px;margin:0 auto;background:#fff;border-radius:24px;padding:14px 20px;box-shadow:0 3px 12px #0002}
+.hidden{display:none}
+.chips{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:6px}
+.chip{font-size:15px;padding:4px 12px;border-radius:14px;border:2px solid var(--soft);background:#fff;color:#999;cursor:pointer}
+.chip.on{border-color:var(--pink);color:var(--pink);font-weight:bold}
+.dots{display:flex;gap:8px;justify-content:center;margin-bottom:6px}
+.dot{width:34px;height:34px;border-radius:50%;border:2px solid var(--pink);display:flex;align-items:center;justify-content:center;color:var(--pink);font-weight:bold}
+.dot.done{background:var(--pink);color:#fff}
+.dot.now{background:var(--soft)}
+.qhead{text-align:center;font-size:26px;color:var(--pink);font-weight:bold;margin-bottom:6px}
+.cols{display:block}
+.col{min-width:0}
+@media (orientation:landscape) and (min-width:700px){
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center}
+}
+.scene{text-align:center;margin:4px 0}
+.scene svg{width:100%;max-width:440px;height:auto;max-height:170px}
+.story{font-size:28px;text-align:center;line-height:1.45;margin:6px 0 10px}
+.story b{color:var(--pink);font-size:36px}
+.starsrow{font-size:22px;text-align:center;line-height:1.3;margin:4px 0 8px}
+.row{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;margin:8px 0}
+.lab{font-size:24px}
+.btn{font-size:20px;padding:12px 18px;border-radius:16px;border:none;background:var(--soft);cursor:pointer}
+.btn.main{background:var(--pink);color:#fff}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.off{opacity:.4;text-decoration:line-through}
+.prompt{text-align:center;font-size:24px;margin-top:6px}
+.choices{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+.choice{width:112px;height:112px;border-radius:24px;border:3px solid var(--soft);background:#fff;cursor:pointer;padding:0}
+.choice svg{width:84px;height:84px}
+.choice.ok{background:#c8f7c5;border-color:#4caf50}
+.choice.bad{animation:shake .4s;border-color:#f44336}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.fb{text-align:center;font-size:26px;min-height:34px;color:var(--pink)}
+.notice{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#444;color:#fff;padding:10px 18px;border-radius:14px;font-size:18px;z-index:5}
+.big{font-size:80px;text-align:center;color:var(--pink);margin:0}
+#tabs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:8px}
+#tabs button{font-size:20px;width:44px;height:44px;border-radius:50%;border:2px solid var(--pink);background:#fff;cursor:pointer}
+#tabs button.on{background:var(--pink);color:#fff}
+.w{display:flex;align-items:center;gap:10px;border-top:1px solid #eee;padding:10px 0;flex-wrap:wrap}
+.e{font-size:48px}.t{font-size:28px;flex:1;min-width:120px}
+.wd{border-radius:8px;padding:0 3px;transition:background .12s}
+.wd.on{background:#ffe066}
+.wd.tg{color:var(--pink);font-weight:bold;font-size:36px}
+.t-h{font-size:22px;color:var(--pink);font-weight:bold;margin:10px 0 6px}
+.t-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.t-row select,.t-row input{font-size:18px;padding:8px 10px;border-radius:12px;border:2px solid var(--soft);min-width:0}
+.t-small{font-size:15px;color:#888}
+.t-tbl{width:100%;border-collapse:collapse;font-size:18px}
+.t-tbl th,.t-tbl td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left}
+.t-tbl td.r{text-align:right}
+.bad-t{color:#d32f2f;font-weight:bold}
+.ok-t{color:#2e7d32}
+.btn.sm{font-size:16px;padding:8px 14px}
+#sheet{display:none;position:fixed;inset:0;background:#fff;z-index:20;overflow:auto;padding:12px max(16px,env(safe-area-inset-left,0px))}
+#sheet.show{display:block}
+#sheet .tool{display:flex;gap:10px;justify-content:center;margin-bottom:10px}
+#sheet .page{max-width:760px;margin:0 auto;color:#222}
+#sheet h2{margin:0 0 4px;font-size:26px;color:#222}
+#sheet .meta{display:flex;justify-content:space-between;font-size:18px;margin:6px 0 14px}
+#sheet .bank{border:2px dashed #999;border-radius:12px;padding:8px 12px;font-size:22px;margin:6px 0 14px;text-align:center}
+#sheet .wrow{display:flex;align-items:center;gap:14px;border-bottom:1px solid #ccc;padding:6px 0;break-inside:avoid}
+#sheet .wrow svg{width:64px;height:64px;flex:none}
+#sheet .trace{font-size:34px;color:#bbb;letter-spacing:3px;min-width:150px}
+#sheet .line{flex:1;border-bottom:2px solid #333;height:34px}
+#sheet .sent{font-size:22px;line-height:2.2;border-bottom:1px solid #ddd;break-inside:avoid}
+#sheet .blank{display:inline-block;width:130px;border-bottom:2px solid #333}
+@media print{
+  body > *:not(#sheet){display:none!important}
+  #sheet{display:block!important;position:static;overflow:visible;padding:0}
+  #sheet .tool{display:none}
+  body{background:#fff;padding:0}
+  @page{size:A4;margin:12mm}
+}
+</style></head><body>
+<h1>Webby's ABC Adventure</h1>
+<div class="nav">
+  <button id="navStory" class="on">Story</button>
+  <button id="navAbc">ABC</button>
+  <button id="navTeach">Teacher</button>
+</div>
+
+<div id="storyPanel" class="panel"></div>
+<div id="teachPanel" class="panel hidden"></div>
+<div id="sheet"></div>
+<div id="abcPanel" class="panel hidden">
+  <div id="tabs"></div>
+  <div id="card"></div>
+</div>
+<div id="notice" class="notice hidden"></div>
+
+<script>
+/* ---------- shared: speech ---------- */
+const ACCENTS = [["US","en-US"],["UK","en-GB"]];
+let noticeTimer = null;
+function notify(msg){
+  const n = document.getElementById("notice");
+  n.textContent = msg;
+  n.classList.remove("hidden");
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => n.classList.add("hidden"), 3500);
+}
+function accentName(lang){
+  const a = ACCENTS.find(x => x[1] === lang);
+  return a ? a[0] : lang;
+}
+function hasVoice(lang){
+  if(!("speechSynthesis" in window)) return false;
+  const vs = speechSynthesis.getVoices();
+  if(vs.length === 0) return true; // list not loaded yet: do not block
+  return vs.some(v => v.lang.replace("_","-").toLowerCase() === lang.toLowerCase());
+}
+// builds an utterance, or tells the user why it cannot (returns null)
+function makeUtterance(text, lang){
+  if(!("speechSynthesis" in window)){ notify("This browser cannot speak."); return null; }
+  if(!hasVoice(lang)){ notify("No " + accentName(lang) + " voice on this device"); return null; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang; u.rate = 0.8;
+  const v = speechSynthesis.getVoices().find(x => x.lang.replace("_","-").toLowerCase() === lang.toLowerCase());
+  if(v) u.voice = v;
+  return u;
+}
+function say(text, lang){
+  hlId++;
+  const u = makeUtterance(text, lang);
+  if(u) speechSynthesis.speak(u);
+}
+
+/* ---------- read aloud with the current word lit up ----------
+   Most browsers report word boundaries while speaking. Some voices (often on iPad) do not,
+   so if no boundary arrives soon, a timer estimate lights the words instead. */
+let hlId = 0, hlTimer = null;
+function lightWord(spans, i){
+  spans.forEach((s, k) => s.el.classList.toggle("on", k === i));
+}
+function lightAtChar(spans, c){
+  let hit = -1;
+  spans.forEach((s, k) => { if(c >= s.start) hit = k; });
+  lightWord(spans, hit);
+}
+function readAloud(text, lang, spans){
+  const my = ++hlId;
+  clearTimeout(hlTimer);
+  const u = makeUtterance(text, lang);
+  if(!u) return;
+  let gotBoundary = false;
+  u.onboundary = ev => {
+    if(my !== hlId) return;
+    if(ev.name && ev.name !== "word") return;
+    gotBoundary = true;
+    clearTimeout(hlTimer);
+    lightAtChar(spans, ev.charIndex);
+  };
+  const finish = () => { if(my === hlId){ clearTimeout(hlTimer); lightWord(spans, -1); } };
+  u.onend = finish;
+  u.onerror = finish;
+  speechSynthesis.speak(u);
+  hlTimer = setTimeout(() => {
+    if(my !== hlId || gotBoundary) return;
+    const step = i => {
+      if(my !== hlId || gotBoundary) return;
+      if(i >= spans.length){ lightWord(spans, -1); return; }
+      lightWord(spans, i);
+      hlTimer = setTimeout(() => step(i + 1), 240 + 75 * spans[i].el.textContent.length);
+    };
+    step(0);
+  }, 700);
+}
+// puts the sentence into box as one span per word; returns [{el, start}] for readAloud
+function fillSentence(box, text){
+  const a = text.indexOf("{"), b = text.indexOf("}");
+  const plain = plainSentence(text);
+  const tStart = a < 0 ? -1 : a, tEnd = b < 0 ? -1 : b - 1;
+  box.innerHTML = "";
+  const spans = [];
+  let last = 0;
+  const re = /\S+/g;
+  let m;
+  while((m = re.exec(plain)) !== null){
+    if(m.index > last) box.appendChild(document.createTextNode(" "));
+    const s = document.createElement("span");
+    s.className = "wd" + ((tStart >= 0 && m.index < tEnd && m.index + m[0].length > tStart) ? " tg" : "");
+    s.textContent = m[0];
+    box.appendChild(s);
+    spans.push({el: s, start: m.index});
+    last = m.index + m[0].length;
+  }
+  return spans;
+}
+function refreshAccents(){
+  document.querySelectorAll(".accent").forEach(b => {
+    b.classList.toggle("off", !hasVoice(b.dataset.lang));
+  });
+}
+function accentButtons(word){
+  const frag = document.createDocumentFragment();
+  ACCENTS.forEach(([name, lang]) => {
+    const b = document.createElement("button");
+    b.className = "btn accent";
+    b.dataset.lang = lang;
+    b.textContent = "🔊 " + name;
+    b.onclick = () => say(word, lang);
+    frag.appendChild(b);
+  });
+  return frag;
+}
+function el(tag, cls, text){
+  const e = document.createElement(tag);
+  if(cls) e.className = cls;
+  if(text !== undefined) e.textContent = text;
+  return e;
+}
+
+/* ---------- Illustrations (original SVG, drawn in code, 100x100 boxes) ---------- */
+function svgBox(inner, vb){
+  return '<svg viewBox="' + vb + '" xmlns="http://www.w3.org/2000/svg">' + inner + '</svg>';
+}
+function place(inner, x, y, s){
+  return '<g transform="translate(' + x + ',' + y + ') scale(' + s + ')">' + inner + '</g>';
+}
+function eyes(mood){
+  const st = 'stroke="#333" stroke-width="3" fill="none" stroke-linecap="round"';
+  if(mood === "sleepy") return '<path d="M32 48 q6 5 12 0" ' + st + '/><path d="M56 48 q6 5 12 0" ' + st + '/>';
+  if(mood === "happy") return '<path d="M32 50 q6 -7 12 0" ' + st + '/><path d="M56 50 q6 -7 12 0" ' + st + '/>';
+  if(mood === "surprised") return '<circle cx="38" cy="48" r="7" fill="#fff" stroke="#333" stroke-width="2"/><circle cx="62" cy="48" r="7" fill="#fff" stroke="#333" stroke-width="2"/><circle cx="38" cy="48" r="3.5" fill="#333"/><circle cx="62" cy="48" r="3.5" fill="#333"/>';
+  return '<circle cx="38" cy="48" r="4" fill="#333"/><circle cx="62" cy="48" r="4" fill="#333"/><circle cx="39.5" cy="46.5" r="1.3" fill="#fff"/><circle cx="63.5" cy="46.5" r="1.3" fill="#fff"/>';
+}
+function mouth(mood){
+  const st = 'stroke="#c2185b" fill="none" stroke-linecap="round"';
+  if(mood === "happy") return '<path d="M42 76 q8 8 16 0" stroke-width="3" ' + st + '/>';
+  if(mood === "surprised") return '<ellipse cx="50" cy="79" rx="4" ry="5" fill="#c2185b"/>';
+  return '<path d="M43 76 q7 5 14 0" stroke-width="2.5" ' + st + '/>';
+}
+// Webby the pig: front-facing round head, big ears, soft pink
+function webby(mood){
+  return '<ellipse cx="22" cy="26" rx="11" ry="14" transform="rotate(-25 22 26)" fill="#ff9fbf" stroke="#e0568a" stroke-width="2.5"/>'
+    + '<ellipse cx="78" cy="26" rx="11" ry="14" transform="rotate(25 78 26)" fill="#ff9fbf" stroke="#e0568a" stroke-width="2.5"/>'
+    + '<circle cx="50" cy="55" r="36" fill="#ffc2d6" stroke="#e0568a" stroke-width="2.5"/>'
+    + '<circle cx="26" cy="62" r="6" fill="#ff8fb0" opacity=".6"/><circle cx="74" cy="62" r="6" fill="#ff8fb0" opacity=".6"/>'
+    + eyes(mood)
+    + '<ellipse cx="50" cy="63" rx="14" ry="10" fill="#ff9fbf" stroke="#e0568a" stroke-width="2"/>'
+    + '<ellipse cx="45" cy="63" rx="2.5" ry="4" fill="#c2185b"/><ellipse cx="55" cy="63" rx="2.5" ry="4" fill="#c2185b"/>'
+    + mouth(mood);
+}
+function iApple(){
+  return '<path d="M50 28 q-8 -10 -22 -4 q-14 10 -6 36 q8 22 28 22 q20 0 28 -22 q8 -26 -6 -36 q-14 -6 -22 4z" fill="#e53935" stroke="#b71c1c" stroke-width="2.5"/>'
+    + '<path d="M50 28 q0 -12 6 -18" stroke="#5d4037" stroke-width="4" fill="none" stroke-linecap="round"/>'
+    + '<path d="M54 18 q12 -10 22 -2 q-8 10 -22 2z" fill="#66bb6a" stroke="#2e7d32" stroke-width="2"/>'
+    + '<ellipse cx="36" cy="46" rx="5" ry="9" fill="#fff" opacity=".35"/>';
+}
+function iBanana(){
+  return '<path d="M22 28 Q26 80 78 76" stroke="#f9a825" stroke-width="26" fill="none" stroke-linecap="round"/>'
+    + '<path d="M22 28 Q26 80 78 76" stroke="#fdd835" stroke-width="20" fill="none" stroke-linecap="round"/>'
+    + '<rect x="14" y="12" width="12" height="12" rx="3" fill="#6d4c41" transform="rotate(-10 20 18)"/>';
+}
+function iBag(){
+  return '<path d="M36 34 q0 -18 14 -18 q14 0 14 18" stroke="#6d4c41" stroke-width="5" fill="none"/>'
+    + '<rect x="18" y="32" width="64" height="56" rx="10" fill="#ffb74d" stroke="#e65100" stroke-width="2.5"/>'
+    + '<rect x="34" y="56" width="32" height="20" rx="5" fill="#ffcc80" stroke="#e65100" stroke-width="2"/>'
+    + '<circle cx="50" cy="56" r="3" fill="#e65100"/>';
+}
+function iCat(){
+  return '<path d="M18 40 L22 10 L44 28z" fill="#ffa726" stroke="#e65100" stroke-width="2.5" stroke-linejoin="round"/>'
+    + '<path d="M82 40 L78 10 L56 28z" fill="#ffa726" stroke="#e65100" stroke-width="2.5" stroke-linejoin="round"/>'
+    + '<circle cx="50" cy="55" r="34" fill="#ffb74d" stroke="#e65100" stroke-width="2.5"/>'
+    + '<path d="M42 26 v8 M50 24 v9 M58 26 v8" stroke="#e65100" stroke-width="3" stroke-linecap="round"/>'
+    + '<ellipse cx="37" cy="52" rx="4" ry="5.5" fill="#333"/><ellipse cx="63" cy="52" rx="4" ry="5.5" fill="#333"/>'
+    + '<path d="M46 62 h8 l-4 5z" fill="#e91e63"/>'
+    + '<path d="M50 67 q-6 8 -12 3 M50 67 q6 8 12 3" stroke="#333" stroke-width="2" fill="none" stroke-linecap="round"/>'
+    + '<path d="M18 60 h14 M18 68 h14 M82 60 h-14 M82 68 h-14" stroke="#333" stroke-width="1.8" stroke-linecap="round"/>';
+}
+function iDog(){
+  return '<ellipse cx="18" cy="50" rx="12" ry="22" transform="rotate(15 18 50)" fill="#8d6e63" stroke="#4e342e" stroke-width="2.5"/>'
+    + '<ellipse cx="82" cy="50" rx="12" ry="22" transform="rotate(-15 82 50)" fill="#8d6e63" stroke="#4e342e" stroke-width="2.5"/>'
+    + '<circle cx="50" cy="52" r="33" fill="#d7b899" stroke="#4e342e" stroke-width="2.5"/>'
+    + '<circle cx="38" cy="44" r="4" fill="#333"/><circle cx="62" cy="44" r="4" fill="#333"/>'
+    + '<ellipse cx="50" cy="62" rx="15" ry="11" fill="#f5e1c8" stroke="#4e342e" stroke-width="2"/>'
+    + '<ellipse cx="50" cy="57" rx="6" ry="4.5" fill="#333"/>'
+    + '<path d="M44 70 v8 q6 7 12 0 v-8z" fill="#f48fb1"/>'
+    + '<path d="M50 61 v7 M50 68 q-5 4 -9 0 M50 68 q5 4 9 0" stroke="#333" stroke-width="2" fill="none" stroke-linecap="round"/>';
+}
+function iDuck(){
+  return '<circle cx="50" cy="55" r="34" fill="#fff176" stroke="#f9a825" stroke-width="2.5"/>'
+    + '<path d="M44 22 q6 -14 12 0" stroke="#f9a825" stroke-width="3" fill="none" stroke-linecap="round"/>'
+    + '<circle cx="38" cy="46" r="4" fill="#333"/><circle cx="62" cy="46" r="4" fill="#333"/>'
+    + '<ellipse cx="50" cy="64" rx="17" ry="9" fill="#ff9800" stroke="#e65100" stroke-width="2"/>'
+    + '<path d="M36 64 h28" stroke="#e65100" stroke-width="1.5"/>';
+}
+function iPaw(){
+  return '<ellipse cx="50" cy="64" rx="17" ry="14" fill="#8d6e63"/>'
+    + '<circle cx="26" cy="42" r="8" fill="#8d6e63"/><circle cx="42" cy="30" r="8" fill="#8d6e63"/>'
+    + '<circle cx="58" cy="30" r="8" fill="#8d6e63"/><circle cx="74" cy="42" r="8" fill="#8d6e63"/>';
+}
+function iElephant(){
+  return '<circle cx="20" cy="50" r="20" fill="#b0bec5" stroke="#607d8b" stroke-width="2.5"/>'
+    + '<circle cx="80" cy="50" r="20" fill="#b0bec5" stroke="#607d8b" stroke-width="2.5"/>'
+    + '<circle cx="50" cy="48" r="30" fill="#cfd8dc" stroke="#607d8b" stroke-width="2.5"/>'
+    + '<path d="M50 60 q-12 4 -8 22 q2 12 14 8" stroke="#b0bec5" stroke-width="14" fill="none" stroke-linecap="round"/>'
+    + '<path d="M50 60 q-12 4 -8 22 q2 12 14 8" stroke="#607d8b" stroke-width="2" fill="none" stroke-linecap="round" opacity=".5"/>'
+    + '<circle cx="38" cy="42" r="4" fill="#333"/><circle cx="62" cy="42" r="4" fill="#333"/>'
+    + '<path d="M34 64 q-6 12 -2 20 M66 64 q6 12 2 20" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/>';
+}
+function iFountain(){
+  return '<path d="M10 78 h80 l-8 14 h-64z" fill="#90caf9" stroke="#1565c0" stroke-width="2.5" stroke-linejoin="round"/>'
+    + '<rect x="44" y="44" width="12" height="36" fill="#b0bec5" stroke="#546e7a" stroke-width="2"/>'
+    + '<path d="M26 44 q24 14 48 0z" fill="#cfd8dc" stroke="#546e7a" stroke-width="2.5"/>'
+    + '<path d="M50 42 q-2 -26 -22 -22 M50 42 q2 -26 22 -22 M50 42 v-30" stroke="#29b6f6" stroke-width="4" fill="none" stroke-linecap="round"/>'
+    + '<circle cx="26" cy="26" r="3.5" fill="#29b6f6"/><circle cx="74" cy="26" r="3.5" fill="#29b6f6"/><circle cx="50" cy="8" r="3.5" fill="#29b6f6"/>';
+}
+function iGiraffe(){
+  return '<rect x="40" y="30" width="20" height="64" rx="8" fill="#ffcc80" stroke="#bf6a00" stroke-width="2.5"/>'
+    + '<circle cx="48" cy="52" r="4" fill="#a1662f"/><circle cx="54" cy="68" r="5" fill="#a1662f"/><circle cx="47" cy="82" r="4" fill="#a1662f"/>'
+    + '<ellipse cx="22" cy="24" rx="8" ry="5" transform="rotate(-20 22 24)" fill="#ffcc80" stroke="#bf6a00" stroke-width="2"/>'
+    + '<ellipse cx="78" cy="24" rx="8" ry="5" transform="rotate(20 78 24)" fill="#ffcc80" stroke="#bf6a00" stroke-width="2"/>'
+    + '<ellipse cx="50" cy="26" rx="20" ry="15" fill="#ffcc80" stroke="#bf6a00" stroke-width="2.5"/>'
+    + '<path d="M42 12 v-8 M58 12 v-8" stroke="#8d6e63" stroke-width="3"/><circle cx="42" cy="4" r="3.5" fill="#8d6e63"/><circle cx="58" cy="4" r="3.5" fill="#8d6e63"/>'
+    + '<circle cx="40" cy="22" r="3.5" fill="#333"/><circle cx="60" cy="22" r="3.5" fill="#333"/>'
+    + '<ellipse cx="50" cy="33" rx="10" ry="6" fill="#ffe0b2"/><circle cx="46" cy="33" r="1.6" fill="#8d6e63"/><circle cx="54" cy="33" r="1.6" fill="#8d6e63"/>';
+}
+function iHat(){
+  return '<ellipse cx="50" cy="76" rx="40" ry="10" fill="#5e35b1" stroke="#311b92" stroke-width="2.5"/>'
+    + '<path d="M28 76 V30 q0 -10 10 -10 h24 q10 0 10 10 V76z" fill="#7e57c2" stroke="#311b92" stroke-width="2.5"/>'
+    + '<rect x="28" y="56" width="44" height="12" fill="#ffca28" stroke="#f9a825" stroke-width="2"/>'
+    + '<ellipse cx="50" cy="76" rx="22" ry="5" fill="none"/>';
+}
+function iIceCream(){
+  return '<path d="M30 52 L50 96 L70 52z" fill="#ffcc80" stroke="#e65100" stroke-width="2.5" stroke-linejoin="round"/>'
+    + '<path d="M38 56 L56 88 M50 54 L62 80 M62 54 L44 88" stroke="#e65100" stroke-width="1.5" opacity=".6"/>'
+    + '<circle cx="50" cy="44" r="21" fill="#f8bbd0" stroke="#c2185b" stroke-width="2.5"/>'
+    + '<circle cx="50" cy="24" r="15" fill="#fff59d" stroke="#f9a825" stroke-width="2.5"/>'
+    + '<circle cx="50" cy="8" r="5" fill="#e53935"/>';
+}
+function iJuice(){
+  return '<path d="M58 30 v-16 h12" stroke="#e53935" stroke-width="4" fill="none" stroke-linecap="round"/>'
+    + '<rect x="28" y="28" width="44" height="64" rx="7" fill="#ffb74d" stroke="#e65100" stroke-width="2.5"/>'
+    + '<rect x="28" y="28" width="44" height="12" rx="5" fill="#ffa726" stroke="#e65100" stroke-width="2.5"/>'
+    + '<circle cx="50" cy="66" r="14" fill="#ff9800" stroke="#e65100" stroke-width="2"/>'
+    + '<path d="M50 52 V80 M36 66 H64 M40 56 L60 76 M60 56 L40 76" stroke="#fff3e0" stroke-width="1.5"/>';
+}
+function iKite(){
+  return '<path d="M50 4 L80 36 L50 74 L20 36z" fill="#ef5350" stroke="#b71c1c" stroke-width="2.5" stroke-linejoin="round"/>'
+    + '<path d="M50 4 V74 M20 36 H80" stroke="#fff" stroke-width="2" opacity=".75"/>'
+    + '<path d="M50 74 q-12 8 0 14 q12 6 0 12" stroke="#5d4037" stroke-width="2.5" fill="none" stroke-linecap="round"/>'
+    + '<path d="M44 82 l-6 -4 v8z M56 94 l6 -4 v8z" fill="#42a5f5"/>';
+}
+function iLion(){
+  return '<circle cx="50" cy="52" r="42" fill="#ef6c00" stroke="#bf360c" stroke-width="2.5"/>'
+    + '<circle cx="22" cy="28" r="9" fill="#ffcc80" stroke="#bf360c" stroke-width="2"/><circle cx="78" cy="28" r="9" fill="#ffcc80" stroke="#bf360c" stroke-width="2"/>'
+    + '<circle cx="50" cy="54" r="27" fill="#ffcc80" stroke="#bf360c" stroke-width="2.5"/>'
+    + '<circle cx="39" cy="48" r="3.5" fill="#333"/><circle cx="61" cy="48" r="3.5" fill="#333"/>'
+    + '<ellipse cx="50" cy="62" rx="9" ry="7" fill="#ffe0b2"/><path d="M45 58 h10 l-5 6z" fill="#5d4037"/>'
+    + '<path d="M50 64 q-6 8 -12 3 M50 64 q6 8 12 3" stroke="#5d4037" stroke-width="2" fill="none" stroke-linecap="round"/>';
+}
+function iMonkey(){
+  return '<circle cx="14" cy="52" r="13" fill="#8d6e63" stroke="#4e342e" stroke-width="2.5"/><circle cx="14" cy="52" r="7" fill="#ffccbc"/>'
+    + '<circle cx="86" cy="52" r="13" fill="#8d6e63" stroke="#4e342e" stroke-width="2.5"/><circle cx="86" cy="52" r="7" fill="#ffccbc"/>'
+    + '<circle cx="50" cy="48" r="34" fill="#8d6e63" stroke="#4e342e" stroke-width="2.5"/>'
+    + '<path d="M50 30 q-26 -6 -26 20 q0 22 26 22 q26 0 26 -22 q0 -26 -26 -20z" fill="#ffe0b2"/>'
+    + '<circle cx="39" cy="46" r="4" fill="#333"/><circle cx="61" cy="46" r="4" fill="#333"/>'
+    + '<ellipse cx="50" cy="58" rx="4" ry="3" fill="#8d6e63"/>'
+    + '<path d="M40 64 q10 10 20 0" stroke="#4e342e" stroke-width="2.5" fill="none" stroke-linecap="round"/>';
+}
+function iNest(){
+  return '<ellipse cx="34" cy="44" rx="10" ry="13" fill="#e3f2fd" stroke="#64b5f6" stroke-width="2"/>'
+    + '<ellipse cx="54" cy="38" rx="10" ry="13" fill="#e3f2fd" stroke="#64b5f6" stroke-width="2"/>'
+    + '<ellipse cx="70" cy="48" rx="10" ry="13" fill="#e3f2fd" stroke="#64b5f6" stroke-width="2"/>'
+    + '<path d="M8 52 q42 60 84 0 q-42 16 -84 0z" fill="#a1887f" stroke="#5d4037" stroke-width="2.5"/>'
+    + '<path d="M14 62 q36 18 72 0 M24 74 q26 12 52 0 M30 56 q20 10 40 0" stroke="#6d4c41" stroke-width="2.5" fill="none" stroke-linecap="round"/>';
+}
+function iOrange(){
+  return '<circle cx="50" cy="56" r="36" fill="#ffa726" stroke="#ef6c00" stroke-width="2.5"/>'
+    + '<path d="M50 22 q4 -12 16 -12 q-2 12 -16 12z" fill="#66bb6a" stroke="#2e7d32" stroke-width="2"/>'
+    + '<circle cx="36" cy="46" r="2" fill="#ef6c00" opacity=".6"/><circle cx="60" cy="40" r="2" fill="#ef6c00" opacity=".6"/><circle cx="68" cy="62" r="2" fill="#ef6c00" opacity=".6"/><circle cx="42" cy="72" r="2" fill="#ef6c00" opacity=".6"/>'
+    + '<ellipse cx="34" cy="48" rx="5" ry="9" transform="rotate(20 34 48)" fill="#fff" opacity=".3"/>';
+}
+function iPizza(){
+  return '<path d="M50 94 L10 24 q40 -22 80 0z" fill="#ffd54f" stroke="#e65100" stroke-width="2.5" stroke-linejoin="round"/>'
+    + '<path d="M10 24 q40 -22 80 0" stroke="#d98a3d" stroke-width="9" fill="none" stroke-linecap="round"/>'
+    + '<circle cx="36" cy="42" r="7" fill="#e53935"/><circle cx="62" cy="46" r="7" fill="#e53935"/><circle cx="50" cy="68" r="6" fill="#e53935"/>'
+    + '<circle cx="48" cy="34" r="2.5" fill="#43a047"/><circle cx="58" cy="62" r="2.5" fill="#43a047"/>';
+}
+function iQueen(){
+  return '<ellipse cx="22" cy="64" rx="10" ry="24" fill="#6d4c41"/><ellipse cx="78" cy="64" rx="10" ry="24" fill="#6d4c41"/>'
+    + '<circle cx="50" cy="62" r="27" fill="#ffe0b2" stroke="#a1662f" stroke-width="2.5"/>'
+    + '<path d="M24 40 L28 14 L40 28 L50 8 L60 28 L72 14 L76 40z" fill="#ffd54f" stroke="#f9a825" stroke-width="2.5" stroke-linejoin="round"/>'
+    + '<circle cx="50" cy="26" r="3.5" fill="#e53935"/><circle cx="36" cy="30" r="2.5" fill="#42a5f5"/><circle cx="64" cy="30" r="2.5" fill="#42a5f5"/>'
+    + '<circle cx="40" cy="62" r="3.5" fill="#333"/><circle cx="60" cy="62" r="3.5" fill="#333"/>'
+    + '<circle cx="32" cy="72" r="5" fill="#ff8a80" opacity=".5"/><circle cx="68" cy="72" r="5" fill="#ff8a80" opacity=".5"/>'
+    + '<path d="M42 76 q8 8 16 0" stroke="#c2185b" stroke-width="3" fill="none" stroke-linecap="round"/>';
+}
+function iRabbit(){
+  return '<ellipse cx="34" cy="26" rx="10" ry="25" fill="#fff" stroke="#9e9e9e" stroke-width="2.5"/><ellipse cx="34" cy="28" rx="5" ry="18" fill="#ffcdd2"/>'
+    + '<ellipse cx="66" cy="26" rx="10" ry="25" fill="#fff" stroke="#9e9e9e" stroke-width="2.5"/><ellipse cx="66" cy="28" rx="5" ry="18" fill="#ffcdd2"/>'
+    + '<circle cx="50" cy="66" r="28" fill="#fff" stroke="#9e9e9e" stroke-width="2.5"/>'
+    + '<circle cx="39" cy="62" r="3.5" fill="#333"/><circle cx="61" cy="62" r="3.5" fill="#333"/>'
+    + '<path d="M46 70 h8 l-4 5z" fill="#f48fb1"/>'
+    + '<path d="M50 75 v4 M50 79 q-5 4 -9 0 M50 79 q5 4 9 0" stroke="#9e9e9e" stroke-width="2" fill="none" stroke-linecap="round"/>'
+    + '<path d="M18 70 h10 M18 77 h10 M82 70 h-10 M82 77 h-10" stroke="#bdbdbd" stroke-width="1.8" stroke-linecap="round"/>';
+}
+function iSandwich(){
+  return '<rect x="14" y="26" width="72" height="18" rx="5" fill="#ffe0b2" stroke="#bf8040" stroke-width="2.5"/>'
+    + '<path d="M10 46 q7 -7 14 0 q7 7 14 0 q7 -7 14 0 q7 7 14 0 q7 -7 14 0 q7 7 10 0 v6 h-80z" fill="#81c784" stroke="#388e3c" stroke-width="2"/>'
+    + '<rect x="18" y="52" width="64" height="7" rx="3" fill="#e53935"/>'
+    + '<rect x="10" y="59" width="80" height="6" fill="#ffd54f" stroke="#f9a825" stroke-width="1.5"/>'
+    + '<rect x="14" y="65" width="72" height="9" rx="3" fill="#f8a5b5"/>'
+    + '<rect x="14" y="74" width="72" height="18" rx="5" fill="#ffe0b2" stroke="#bf8040" stroke-width="2.5"/>';
+}
+function iTree(){
+  return '<rect x="43" y="58" width="14" height="36" rx="3" fill="#8d6e63" stroke="#4e342e" stroke-width="2.5"/>'
+    + '<circle cx="32" cy="50" r="22" fill="#66bb6a" stroke="#2e7d32" stroke-width="2.5"/>'
+    + '<circle cx="68" cy="50" r="22" fill="#66bb6a" stroke="#2e7d32" stroke-width="2.5"/>'
+    + '<circle cx="50" cy="30" r="24" fill="#81c784" stroke="#2e7d32" stroke-width="2.5"/>'
+    + '<circle cx="40" cy="26" r="3" fill="#e53935"/><circle cx="60" cy="38" r="3" fill="#e53935"/><circle cx="34" cy="54" r="3" fill="#e53935"/>';
+}
+function iUmbrella(){
+  return '<path d="M50 52 v36 q0 8 -10 8" stroke="#5d4037" stroke-width="5" fill="none" stroke-linecap="round"/>'
+    + '<path d="M8 52 q0 -44 42 -44 q42 0 42 44 q-10.5 -10 -21 0 q-10.5 -10 -21 0 q-10.5 -10 -21 0 q-10.5 -10 -21 0z" fill="#ab47bc" stroke="#6a1b9a" stroke-width="2.5" stroke-linejoin="round"/>'
+    + '<path d="M50 8 V52 M30 14 q-8 18 -12 36 M70 14 q8 18 12 36" stroke="#e1bee7" stroke-width="2" fill="none"/>';
+}
+function iVan(){
+  return '<rect x="6" y="30" width="88" height="44" rx="9" fill="#42a5f5" stroke="#1565c0" stroke-width="2.5"/>'
+    + '<rect x="12" y="38" width="22" height="18" rx="3" fill="#e3f2fd" stroke="#1565c0" stroke-width="2"/>'
+    + '<rect x="38" y="38" width="22" height="18" rx="3" fill="#e3f2fd" stroke="#1565c0" stroke-width="2"/>'
+    + '<path d="M66 38 h14 q6 0 8 8 l2 10 h-24z" fill="#e3f2fd" stroke="#1565c0" stroke-width="2"/>'
+    + '<circle cx="90" cy="64" r="3" fill="#ffee58"/>'
+    + '<circle cx="28" cy="76" r="11" fill="#333"/><circle cx="28" cy="76" r="4.5" fill="#bdbdbd"/>'
+    + '<circle cx="72" cy="76" r="11" fill="#333"/><circle cx="72" cy="76" r="4.5" fill="#bdbdbd"/>';
+}
+function iWater(){
+  return '<path d="M50 6 q-32 42 -32 60 a32 32 0 0 0 64 0 q0 -18 -32 -60z" fill="#4fc3f7" stroke="#0277bd" stroke-width="2.5" stroke-linejoin="round"/>'
+    + '<ellipse cx="38" cy="68" rx="6" ry="11" transform="rotate(15 38 68)" fill="#fff" opacity=".5"/>';
+}
+function iBox(){
+  return '<path d="M14 42 L28 22 H72 L86 42z" fill="#e6bd85" stroke="#8d6e43" stroke-width="2.5" stroke-linejoin="round"/>'
+    + '<rect x="14" y="42" width="72" height="48" fill="#d7a86e" stroke="#8d6e43" stroke-width="2.5"/>'
+    + '<rect x="42" y="42" width="16" height="48" fill="#bf9055" opacity=".85"/>'
+    + '<path d="M42 22 L44 42 M58 22 L56 42" stroke="#bf9055" stroke-width="3"/>'
+    + '<path d="M50 42 q-14 -14 -20 -6 q4 8 20 6z M50 42 q14 -14 20 -6 q-4 8 -20 6z" fill="#ef5350" stroke="#b71c1c" stroke-width="2"/>';
+}
+function iYoyo(){
+  return '<path d="M50 28 V8" stroke="#555" stroke-width="3"/><circle cx="50" cy="8" r="5" fill="none" stroke="#555" stroke-width="2.5"/>'
+    + '<circle cx="50" cy="62" r="32" fill="#fdd835" stroke="#f9a825" stroke-width="2.5"/>'
+    + '<circle cx="50" cy="62" r="20" fill="#ffee58" stroke="#f9a825" stroke-width="2.5"/>'
+    + '<circle cx="50" cy="62" r="7" fill="#f9a825"/>'
+    + '<ellipse cx="34" cy="44" rx="5" ry="8" transform="rotate(35 34 44)" fill="#fff" opacity=".45"/>';
+}
+function iZebra(){
+  return '<ellipse cx="22" cy="26" rx="8" ry="15" transform="rotate(-22 22 26)" fill="#fff" stroke="#333" stroke-width="2.5"/>'
+    + '<ellipse cx="78" cy="26" rx="8" ry="15" transform="rotate(22 78 26)" fill="#fff" stroke="#333" stroke-width="2.5"/>'
+    + '<ellipse cx="22" cy="28" rx="3" ry="8" transform="rotate(-22 22 28)" fill="#555"/><ellipse cx="78" cy="28" rx="3" ry="8" transform="rotate(22 78 28)" fill="#555"/>'
+    + '<ellipse cx="50" cy="56" rx="30" ry="34" fill="#fff" stroke="#333" stroke-width="2.5"/>'
+    + '<path d="M36 26 L40 6 L48 20 L52 4 L58 20 L64 8 L66 26z" fill="#333"/>'
+    + '<path d="M42 30 q-2 8 0 13 M50 28 v16 M58 30 q2 8 0 13" stroke="#333" stroke-width="4" fill="none" stroke-linecap="round"/>'
+    + '<path d="M22 58 q6 -3 12 1 M23 68 q6 -3 11 1 M78 58 q-6 -3 -12 1 M77 68 q-6 -3 -11 1" stroke="#333" stroke-width="4" fill="none" stroke-linecap="round"/>'
+    + '<circle cx="39" cy="52" r="3.5" fill="#333"/><circle cx="61" cy="52" r="3.5" fill="#333"/>'
+    + '<ellipse cx="50" cy="78" rx="18" ry="12" fill="#555" stroke="#333" stroke-width="2"/>'
+    + '<ellipse cx="44" cy="76" rx="2.5" ry="3.5" fill="#222"/><ellipse cx="56" cy="76" rx="2.5" ry="3.5" fill="#222"/>';
+}
+const ICONS = {apple:iApple, banana:iBanana, bag:iBag, cat:iCat, dog:iDog, duck:iDuck, elephant:iElephant,
+  fountain:iFountain, giraffe:iGiraffe, hat:iHat, icecream:iIceCream, juice:iJuice, kite:iKite, lion:iLion,
+  monkey:iMonkey, nest:iNest, orange:iOrange, pizza:iPizza, queen:iQueen, rabbit:iRabbit, sandwich:iSandwich,
+  tree:iTree, umbrella:iUmbrella, van:iVan, water:iWater, box:iBox, yoyo:iYoyo, zebra:iZebra};
+function iconSvg(key){ return svgBox(ICONS[key](), "0 0 100 100"); }
+
+/* ---------- Scenes: data, not code. One list of items per letter. ----------
+   ["w", x, y, scale, mood]            Webby
+   ["i", iconKey, x, y, scale, alpha]  an icon
+   ["r", rawSvg]                       anything else
+   The canvas is 320 x 130. */
+function wb(x, y, s, m){ return ["w", x, y, s, m]; }
+function ic(k, x, y, s, a){ return ["i", k, x, y, s, a === undefined ? 1 : a]; }
+function rw(svg){ return ["r", svg]; }
+const WIND = rw('<path d="M146 44 h-22 M152 64 h-28 M146 84 h-22" stroke="#cfd8dc" stroke-width="4" stroke-linecap="round"/>');
+const SCENES = {
+  A:[wb(30,8,1.1,"surprised"), ic("apple",190,22,.95,.35), rw('<text x="288" y="56" font-size="40" fill="#e0568a" font-weight="bold" text-anchor="middle">?</text>')],
+  B:[wb(20,8,1.1,"surprised"), ic("bag",150,24,.95), rw('<g opacity=".7">'+place(iPaw(),250,62,.28)+place(iPaw(),275,36,.28)+'</g>')],
+  C:[wb(14,14,.95,"surprised"), WIND, ic("cat",175,8,1.1), ic("apple",258,62,.5)],
+  D:[wb(30,8,1.1,"normal"), ic("dog",175,8,1.1)],
+  E:[wb(20,16,.95,"surprised"), ic("elephant",150,6,1.2), rw('<text x="268" y="30" font-size="22" fill="#7986cb" font-weight="bold">zzz</text>')],
+  F:[wb(20,16,.95,"surprised"), ic("fountain",160,4,1.2)],
+  G:[wb(24,22,.95,"normal"), ic("giraffe",170,0,1.25)],
+  H:[wb(30,10,1.1,"surprised"), WIND, ic("hat",190,10,.85)],
+  I:[wb(30,8,1.1,"happy"), ic("icecream",180,6,1.1)],
+  J:[wb(30,8,1.1,"happy"), ic("juice",180,8,1.1)],
+  K:[wb(24,20,.95,"surprised"), ic("kite",165,0,1.2), ic("cat",232,48,.4)],
+  L:[wb(24,18,.95,"surprised"), ic("lion",165,6,1.15)],
+  M:[wb(24,18,.95,"surprised"), ic("monkey",160,6,1.15), ic("cat",238,62,.4)],
+  N:[wb(30,12,1.1,"normal"), ic("nest",178,20,1.05)],
+  O:[wb(30,12,1.1,"normal"), ic("orange",178,10,1.1), ic("cat",250,58,.5)],
+  P:[wb(30,8,1.1,"happy"), ic("pizza",178,8,1.1)],
+  Q:[wb(24,18,.95,"surprised"), ic("queen",165,4,1.15)],
+  R:[wb(24,18,.95,"surprised"), ic("rabbit",170,6,1.15)],
+  S:[wb(30,8,1.1,"happy"), ic("sandwich",178,14,1.1)],
+  T:[wb(24,20,.95,"happy"), ic("tree",160,0,1.25)],
+  U:[ic("umbrella",34,-12,1.4), wb(62,46,.78,"normal"), rw('<path d="M190 30 l-6 14 M214 20 l-6 14 M238 36 l-6 14 M202 66 l-6 14 M236 78 l-6 14 M262 50 l-6 14" stroke="#4fc3f7" stroke-width="4" stroke-linecap="round"/>')],
+  V:[wb(24,18,.95,"happy"), ic("van",160,8,1.3)],
+  W:[wb(30,8,1.1,"happy"), ic("water",185,10,1.05)],
+  X:[wb(30,8,1.1,"surprised"), ic("box",180,14,1.05)],
+  Y:[wb(30,8,1.1,"happy"), ic("yoyo",182,8,1.1)],
+  Z:[wb(24,18,.95,"happy"), ic("zebra",165,6,1.15)]
+};
+function sceneFor(letter, happy){
+  let s = '<ellipse cx="160" cy="124" rx="145" ry="6" fill="#f8d7e3"/>';
+  SCENES[letter].forEach(it => {
+    if(it[0] === "w") s += place(webby(happy ? "happy" : it[4]), it[1], it[2], it[3]);
+    else if(it[0] === "i") s += '<g opacity="' + it[5] + '">' + place(ICONS[it[1]](), it[2], it[3], it[4]) + '</g>';
+    else s += it[1];
+  });
+  return svgBox(s, "0 0 320 130");
+}
+function quizScene(mood){
+  return svgBox('<ellipse cx="160" cy="124" rx="145" ry="6" fill="#f8d7e3"/>' + place(webby(mood), 100, 5, 1.2), "0 0 320 130");
+}
+
+/* ---------- Story data: letter, sentence ({ } marks the target word), word, icon ---------- */
+const PAGES = [
+  ["A","Webby wakes up. Oh no! Her {Apple} is gone!","Apple","apple"],
+  ["B","Only a little {Bag} is left. And there are cat footprints!","Bag","bag"],
+  ["C","A {Cat} runs away with the apple! Oink oink!","Cat","cat"],
+  ["D","A {Dog} hears Webby. “Let’s chase the cat together!”","Dog","dog"],
+  ["E","They run past a sleeping {Elephant}. Achoo!","Elephant","elephant"],
+  ["F","The sneeze makes a big {Fountain}. Splash!","Fountain","fountain"],
+  ["G","A tall {Giraffe} says, “The cat went up the hill!”","Giraffe","giraffe"],
+  ["H","The wind blows Webby’s {Hat} away. Whoosh!","Hat","hat"],
+  ["I","A kind man gives them {Ice cream}. Yum!","Ice cream","icecream"],
+  ["J","He pours some {Juice} too. Glug glug!","Juice","juice"],
+  ["K","Look up! The cat is on a {Kite}!","Kite","kite"],
+  ["L","A {Lion} roars. ROAR! The cat falls down.","Lion","lion"],
+  ["M","A {Monkey} jumps and catches the cat.","Monkey","monkey"],
+  ["N","A little bird sings in her {Nest}.","Nest","nest"],
+  ["O","The cat says, “Sorry! I was hungry. I ate an {Orange}, and I took your apple.”","Orange","orange"],
+  ["P","Webby smiles. “It’s okay. Let’s eat {Pizza}!”","Pizza","pizza"],
+  ["Q","A {Queen} hears the happy noise.","Queen","queen"],
+  ["R","She comes riding a {Rabbit}.","Rabbit","rabbit"],
+  ["S","She brings a big {Sandwich} for everyone.","Sandwich","sandwich"],
+  ["T","They sit under a big {Tree}.","Tree","tree"],
+  ["U","Rain! They hide under an {Umbrella}.","Umbrella","umbrella"],
+  ["V","A {Van} drives up with more friends.","Van","van"],
+  ["W","The friends bring cold {Water}. Glug glug!","Water","water"],
+  ["X","The cat gives Webby a {Box}.","Box","box"],
+  ["Y","Inside are a new apple and a yellow {Yo-yo}.","Yo-yo","yoyo"],
+  ["Z","“Thank you!” Now they all go to see a {Zebra}!","Zebra","zebra"]
+].map(a => ({letter:a[0], text:a[1], word:a[2], key:a[3]}));
+
+// five chapters: [first page, one past the last page]
+const CH = [[0,5],[5,10],[10,15],[15,20],[20,26]];
+const SIM = [["cat","lion"],["juice","water"],["bag","box"],["tree","nest"]];
+function similar(a, b){ return SIM.some(p => (p[0] === a && p[1] === b) || (p[0] === b && p[1] === a)); }
+
+// phase: "story" -> "quiz" (word hidden, listen and pick) -> "chapterEnd" -> next chapter ... -> "end"
+let phase = "story", ch = 0, idx = 0, qOrder = [], qi = 0;
+let chStars = [0,0,0,0,0], solved = false, triedWrong = false, wrongTaps = 0;
+
+/* ---------- saved on this device only: students and quiz results ---------- */
+const LOGKEY = "webby-log-v1", KIDSKEY = "webby-kids-v1", WHOKEY = "webby-who-v1";
+function loadKey(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } }
+function saveKey(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
+let kids = loadKey(KIDSKEY);
+if(!Array.isArray(kids) || kids.length === 0) kids = ["Student 1"];
+let who = loadKey(WHOKEY);
+if(kids.indexOf(who) < 0) who = kids[0];
+let LOG = loadKey(LOGKEY);
+if(!Array.isArray(LOG)) LOG = [];
+// one entry per quiz question: ok = right on the first tap, n = wrong taps before the right one
+function logAnswer(p, ok, n){
+  LOG.push({s: who, t: Date.now(), l: p.letter, w: p.word, ok: ok, n: n});
+  saveKey(LOGKEY, LOG);
+}
+
+function shuffle(a){
+  const r = a.slice();
+  for(let i = r.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = r[i]; r[i] = r[j]; r[j] = t;
+  }
+  return r;
+}
+function totalStars(){ return chStars.reduce((a, b) => a + b, 0); }
+function sentenceHtml(text){
+  const a = text.indexOf("{");
+  const b = text.indexOf("}");
+  if(a < 0 || b < 0) return text;
+  return text.slice(0, a) + "<b>" + text.slice(a + 1, b) + "</b>" + text.slice(b + 1);
+}
+function plainSentence(text){
+  return text.split("{").join("").split("}").join("");
+}
+// two wrong pictures: taught icons first, never look-alikes
+function distractors(p){
+  const seen = PAGES.slice(0, CH[ch][1]).map(x => x.key).concat(["banana","duck"]);
+  const pool = shuffle(seen.filter(k => k !== p.key && !similar(k, p.key)));
+  const out = [];
+  pool.forEach(k => { if(out.length < 2 && out.every(o => !similar(o, k))) out.push(k); });
+  return out;
+}
+
+function startChapter(i){
+  ch = i;
+  idx = CH[i][0];
+  phase = "story";
+  chStars[i] = 0;
+  renderStory();
+}
+
+function renderStory(){
+  if(phase === "story") renderPage();
+  else if(phase === "quiz") renderQuiz();
+  else if(phase === "chapterEnd") renderChapterEnd();
+  else renderEnd();
+  refreshAccents();
+}
+
+function chipsEl(){
+  const row = el("div", "chips");
+  CH.forEach((c, i) => {
+    const lab = PAGES[c[0]].letter + "–" + PAGES[c[1] - 1].letter;
+    const b = el("button", "chip" + (i === ch ? " on" : ""), lab);
+    b.onclick = () => startChapter(i);
+    row.appendChild(b);
+  });
+  return row;
+}
+
+function renderPage(){
+  const root = document.getElementById("storyPanel");
+  root.innerHTML = "";
+  root.appendChild(chipsEl());
+  const dots = el("div", "dots");
+  for(let i = CH[ch][0]; i < CH[ch][1]; i++){
+    dots.appendChild(el("div", "dot" + (i < idx ? " done" : (i === idx ? " now" : "")), PAGES[i].letter));
+  }
+  root.appendChild(dots);
+
+  const p = PAGES[idx];
+  const cols = el("div", "cols");
+  const left = el("div", "col");
+  const right = el("div", "col");
+
+  const scene = el("div", "scene");
+  scene.innerHTML = sceneFor(p.letter, false);
+  left.appendChild(scene);
+  const story = el("div", "story");
+  const spans = fillSentence(story, p.text);
+  left.appendChild(story);
+
+  const r1 = el("div", "row");
+  const read = el("button", "btn main", "📖 Read");
+  read.onclick = () => readAloud(plainSentence(p.text), "en-US", spans);
+  r1.appendChild(read);
+  const readUk = el("button", "btn accent", "📖 UK");
+  readUk.dataset.lang = "en-GB";
+  readUk.onclick = () => readAloud(plainSentence(p.text), "en-GB", spans);
+  r1.appendChild(readUk);
+  right.appendChild(r1);
+
+  const r2 = el("div", "row");
+  r2.appendChild(el("span", "lab", p.letter + " is for " + p.word + ":"));
+  r2.appendChild(accentButtons(p.word));
+  right.appendChild(r2);
+
+  const r3 = el("div", "row");
+  const last = idx === CH[ch][1] - 1;
+  const next = el("button", "btn main", last ? "Quiz time ➡️" : "Next ➡️");
+  next.onclick = () => {
+    if(last){
+      phase = "quiz";
+      qOrder = shuffle(PAGES.map((x, i) => i).slice(CH[ch][0], CH[ch][1]));
+      qi = 0;
+      chStars[ch] = 0;
+    } else {
+      idx++;
+    }
+    renderStory();
+  };
+  r3.appendChild(next);
+  right.appendChild(r3);
+
+  cols.appendChild(left);
+  cols.appendChild(right);
+  root.appendChild(cols);
+}
+
+function renderQuiz(){
+  const root = document.getElementById("storyPanel");
+  root.innerHTML = "";
+  solved = false;
+  triedWrong = false;
+  wrongTaps = 0;
+  const p = PAGES[qOrder[qi]];
+
+  root.appendChild(el("div", "qhead", "Quiz time!  " + (qi + 1) + " / " + qOrder.length));
+
+  const cols = el("div", "cols");
+  const left = el("div", "col");
+  const right = el("div", "col");
+
+  const scene = el("div", "scene");
+  scene.id = "scene";
+  scene.innerHTML = quizScene("normal");
+  left.appendChild(scene);
+
+  right.appendChild(el("div", "prompt", "Listen. Tap the right picture!"));
+  const lr = el("div", "row");
+  const listen = el("button", "btn main", "🔊 Listen");
+  listen.onclick = () => say(p.word, "en-US");
+  lr.appendChild(listen);
+  right.appendChild(lr);
+
+  const ch2 = el("div", "choices");
+  shuffle([p.key].concat(distractors(p))).forEach(key => {
+    const b = el("button", "choice");
+    b.innerHTML = iconSvg(key);
+    b.onclick = () => pick(b, key === p.key, p);
+    ch2.appendChild(b);
+  });
+  right.appendChild(ch2);
+
+  const fb = el("div", "fb");
+  fb.id = "fb";
+  right.appendChild(fb);
+
+  const nr = el("div", "row");
+  const next = el("button", "btn main", qi === qOrder.length - 1 ? "Finish ➡️" : "Next ➡️");
+  next.id = "nextBtn";
+  next.disabled = true;
+  next.onclick = () => {
+    qi++;
+    if(qi >= qOrder.length) phase = "chapterEnd";
+    renderStory();
+  };
+  nr.appendChild(next);
+  right.appendChild(nr);
+
+  cols.appendChild(left);
+  cols.appendChild(right);
+  root.appendChild(cols);
+
+  setTimeout(() => say(p.word, "en-US"), 250);
+}
+
+function pick(btn, correct, p){
+  if(solved) return;
+  const fb = document.getElementById("fb");
+  if(correct){
+    solved = true;
+    btn.classList.add("ok");
+    if(!triedWrong) chStars[ch]++;
+    logAnswer(p, !triedWrong, wrongTaps);
+    document.getElementById("scene").innerHTML = quizScene("happy");
+    fb.textContent = "Yes! " + p.word + "! ⭐";
+    document.getElementById("nextBtn").disabled = false;
+    say("Yes! " + p.word, "en-US");
+  } else {
+    triedWrong = true;
+    wrongTaps++;
+    btn.classList.add("bad");
+    fb.textContent = "Try again!";
+    setTimeout(() => btn.classList.remove("bad"), 500);
+    say(p.word, "en-US");
+  }
+}
+
+function renderChapterEnd(){
+  const root = document.getElementById("storyPanel");
+  root.innerHTML = "";
+  const n = CH[ch][1] - CH[ch][0];
+  const scene = el("div", "scene");
+  scene.innerHTML = quizScene("happy");
+  root.appendChild(scene);
+  root.appendChild(el("div", "story", "Chapter " + (ch + 1) + " done! " + chStars[ch] + " / " + n + " stars"));
+  root.appendChild(el("div", "starsrow", "⭐".repeat(chStars[ch])));
+  const row = el("div", "row");
+  const last = ch === CH.length - 1;
+  const go = el("button", "btn main", last ? "See my stars ➡️" : "Next chapter ➡️");
+  go.onclick = () => {
+    if(last){ phase = "end"; renderStory(); }
+    else startChapter(ch + 1);
+  };
+  row.appendChild(go);
+  root.appendChild(row);
+}
+
+function renderEnd(){
+  const root = document.getElementById("storyPanel");
+  root.innerHTML = "";
+  const scene = el("div", "scene");
+  scene.innerHTML = quizScene("happy");
+  root.appendChild(scene);
+  root.appendChild(el("div", "story", "Great job! " + totalStars() + " / " + PAGES.length + " stars!"));
+  root.appendChild(el("div", "starsrow", "⭐".repeat(totalStars())));
+  root.appendChild(el("div", "story", "The End. Oink oink!"));
+  const row = el("div", "row");
+  const again = el("button", "btn main", "Play again");
+  again.onclick = () => { chStars = [0,0,0,0,0]; startChapter(0); };
+  row.appendChild(again);
+  root.appendChild(row);
+}
+
+/* ---------- ABC cards (A to Z) ---------- */
+const DATA = {
+  A:[["Apple","🍎"],["Ant","🐜"],["Airplane","✈️"]],
+  B:[["Banana","🍌"],["Bear","🐻"],["Ball","⚽"]],
+  C:[["Cat","🐱"],["Car","🚗"],["Cake","🍰"]],
+  D:[["Dog","🐶"],["Duck","🦆"],["Drum","🥁"]],
+  E:[["Egg","🥚"],["Elephant","🐘"],["Eagle","🦅"]],
+  F:[["Fish","🐟"],["Frog","🐸"],["Flower","🌸"]],
+  G:[["Grape","🍇"],["Giraffe","🦒"],["Gift","🎁"]],
+  H:[["Hat","🎩"],["Horse","🐴"],["House","🏠"]],
+  I:[["Ice cream","🍦"],["Insect","🐞"],["Island","🏝️"]],
+  J:[["Juice","🧃"],["Jacket","🧥"],["Jeep","🚙"]],
+  K:[["Kite","🪁"],["King","🤴"],["Key","🔑"]],
+  L:[["Lion","🦁"],["Lemon","🍋"],["Lamp","💡"]],
+  M:[["Monkey","🐵"],["Moon","🌙"],["Milk","🥛"]],
+  N:[["Nose","👃"],["Nut","🥜"],["Night","🌃"]],
+  O:[["Orange","🍊"],["Owl","🦉"],["Octopus","🐙"]],
+  P:[["Pig","🐷"],["Pizza","🍕"],["Panda","🐼"]],
+  Q:[["Queen","👸"],["Question","❓"],["Quiet","🤫"]],
+  R:[["Rabbit","🐰"],["Rain","🌧️"],["Robot","🤖"]],
+  S:[["Sun","☀️"],["Snake","🐍"],["Star","⭐"]],
+  T:[["Tiger","🐯"],["Tree","🌳"],["Train","🚆"]],
+  U:[["Umbrella","☂️"],["Unicorn","🦄"],["Up","⬆️"]],
+  V:[["Violin","🎻"],["Van","🚐"],["Vegetable","🥦"]],
+  W:[["Whale","🐳"],["Watch","⌚"],["Water","💧"]],
+  X:[["Box","📦"],["Fox","🦊"],["Xylophone","🎶"]],
+  Y:[["Yellow","💛"],["Yacht","⛵"],["Yo-yo","🪀"]],
+  Z:[["Zebra","🦓"],["Zipper","🤐"],["Zero","0️⃣"]]
+};
+const letters = Object.keys(DATA);
+
+function showLetter(letter){
+  document.querySelectorAll("#tabs button").forEach(b => {
+    b.className = (b.textContent === letter) ? "on" : "";
+  });
+  const card = document.getElementById("card");
+  card.innerHTML = "";
+  const lb = el("button", "btn", "🔊 " + letter);
+  lb.style.cssText = "display:block;margin:0 auto 8px";
+  lb.onclick = () => say(letter, "en-US");
+  card.appendChild(lb);
+  card.appendChild(el("p", "big", letter + " " + letter.toLowerCase()));
+  DATA[letter].forEach(([word, emoji]) => {
+    const row = el("div", "w");
+    row.appendChild(el("span", "e", emoji));
+    row.appendChild(el("span", "t", word));
+    row.appendChild(accentButtons(word));
+    card.appendChild(row);
+  });
+  refreshAccents();
+}
+const tabs = document.getElementById("tabs");
+letters.forEach(l => {
+  const b = document.createElement("button");
+  b.textContent = l;
+  b.onclick = () => showLetter(l);
+  tabs.appendChild(b);
+});
+
+/* ---------- top navigation ---------- */
+/* ---------- Teacher tab: students, results, printable worksheets ---------- */
+function pct(a, b){ return b === 0 ? 0 : Math.round(100 * a / b); }
+function renderTeacher(){
+  const root = document.getElementById("teachPanel");
+  root.innerHTML = "";
+
+  root.appendChild(el("div", "t-h", "Who is playing?"));
+  const r1 = el("div", "t-row");
+  const sel = el("select");
+  sel.id = "kidSel";
+  kids.forEach(k => {
+    const o = el("option", "", k);
+    o.value = k;
+    if(k === who) o.selected = true;
+    sel.appendChild(o);
+  });
+  sel.onchange = () => { who = sel.value; saveKey(WHOKEY, who); renderTeacher(); };
+  r1.appendChild(sel);
+  const inp = el("input");
+  inp.id = "kidNew";
+  inp.placeholder = "New student name";
+  inp.maxLength = 20;
+  r1.appendChild(inp);
+  const add = el("button", "btn sm main", "Add");
+  add.onclick = () => {
+    const name = inp.value.trim();
+    if(!name || kids.indexOf(name) >= 0) return;
+    kids.push(name);
+    who = name;
+    saveKey(KIDSKEY, kids);
+    saveKey(WHOKEY, who);
+    renderTeacher();
+  };
+  r1.appendChild(add);
+  root.appendChild(r1);
+
+  const mine = LOG.filter(x => x.s === who);
+  const okN = mine.filter(x => x.ok).length;
+  root.appendChild(el("div", "t-h", who + "'s quiz results"));
+  if(mine.length === 0){
+    root.appendChild(el("div", "t-small", "No quiz answers yet. Results appear here after " + who + " plays a quiz."));
+  } else {
+    const last = mine[mine.length - 1].t;
+    root.appendChild(el("div", "", mine.length + " answers, " + pct(okN, mine.length) + "% right on the first tap. Last played " + fmtDate(last) + "."));
+    const by = {};
+    mine.forEach(x => {
+      const o = by[x.w] || (by[x.w] = {w: x.w, l: x.l, n: 0, ok: 0, wrong: 0});
+      o.n++; if(x.ok) o.ok++; o.wrong += x.n;
+    });
+    const rows = Object.keys(by).map(k => by[k]);
+    rows.sort((a, b) => (pct(a.ok, a.n) - pct(b.ok, b.n)) || (b.n - a.n));
+    const tbl = el("table", "t-tbl");
+    const hd = el("tr");
+    ["Word", "Tries", "First-tap right", ""].forEach(h => hd.appendChild(el("th", "", h)));
+    tbl.appendChild(hd);
+    rows.forEach(o => {
+      const tr = el("tr");
+      tr.appendChild(el("td", "", o.l + " · " + o.w));
+      tr.appendChild(el("td", "", String(o.n)));
+      tr.appendChild(el("td", "", o.ok + " / " + o.n));
+      const weak = pct(o.ok, o.n) < 60;
+      tr.appendChild(el("td", weak ? "bad-t" : "ok-t", weak ? "Review" : "Good"));
+      tbl.appendChild(tr);
+    });
+    root.appendChild(tbl);
+  }
+
+  root.appendChild(el("div", "t-h", "Printable worksheets"));
+  const r2 = el("div", "t-row");
+  CH.forEach((c, i) => {
+    const b = el("button", "btn sm", "🖨️ " + PAGES[c[0]].letter + "–" + PAGES[c[1] - 1].letter);
+    b.onclick = () => openSheet(i);
+    r2.appendChild(b);
+  });
+  root.appendChild(r2);
+
+  root.appendChild(el("div", "t-h", "Data"));
+  const r3 = el("div", "t-row");
+  const clr = el("button", "btn sm", "Clear " + who + "'s results");
+  let armed = false;
+  clr.onclick = () => {
+    if(!armed){ armed = true; clr.textContent = "Tap again to delete"; return; }
+    LOG = LOG.filter(x => x.s !== who);
+    saveKey(LOGKEY, LOG);
+    renderTeacher();
+  };
+  r3.appendChild(clr);
+  root.appendChild(r3);
+  root.appendChild(el("div", "t-small", "Results are saved on this tablet in this browser only. Clearing the browser's website data erases them."));
+}
+function fmtDate(t){
+  const d = new Date(t);
+  return (d.getMonth() + 1) + "/" + d.getDate();
+}
+
+function openSheet(i){
+  const a = CH[i][0], b = CH[i][1];
+  const items = PAGES.slice(a, b);
+  const sheet = document.getElementById("sheet");
+  let h = '<div class="tool"><button class="btn main" id="shPrint">🖨️ Print</button><button class="btn" id="shClose">Close</button></div>';
+  h += '<div class="page"><h2>Webby’s ABC Adventure: ' + PAGES[a].letter + ' to ' + PAGES[b - 1].letter + '</h2>';
+  h += '<div class="meta"><span>Name: ______________________</span><span>Date: ____________</span></div>';
+  h += '<div class="t-h">Part 1. Look. Trace. Write.</div>';
+  items.forEach(p => {
+    h += '<div class="wrow">' + iconSvg(p.key) + '<span class="trace">' + p.word + '</span><span class="line"></span></div>';
+  });
+  h += '<div class="t-h">Part 2. Fill in the blank.</div>';
+  h += '<div class="bank">' + shuffle(items.map(p => p.word)).join("   ·   ") + '</div>';
+  items.forEach(p => {
+    h += '<div class="sent">' + plainSentenceBlank(p.text) + '</div>';
+  });
+  h += '</div>';
+  sheet.innerHTML = h;
+  sheet.classList.add("show");
+  sheet.scrollTop = 0;
+  document.getElementById("shClose").onclick = () => sheet.classList.remove("show");
+  document.getElementById("shPrint").onclick = () => { try{ window.print(); }catch(e){ notify("Printing is not available here."); } };
+}
+function plainSentenceBlank(text){
+  const a = text.indexOf("{"), b = text.indexOf("}");
+  if(a < 0 || b < 0) return text;
+  return text.slice(0, a) + '<span class="blank"></span>' + text.slice(b + 1);
+}
+
+function setMode(mode){
+  document.getElementById("storyPanel").classList.toggle("hidden", mode !== "story");
+  document.getElementById("abcPanel").classList.toggle("hidden", mode !== "abc");
+  document.getElementById("teachPanel").classList.toggle("hidden", mode !== "teach");
+  document.getElementById("navStory").className = mode === "story" ? "on" : "";
+  document.getElementById("navAbc").className = mode === "abc" ? "on" : "";
+  document.getElementById("navTeach").className = mode === "teach" ? "on" : "";
+  if(mode === "teach") renderTeacher();
+}
+document.getElementById("navStory").onclick = () => setMode("story");
+document.getElementById("navAbc").onclick = () => setMode("abc");
+document.getElementById("navTeach").onclick = () => setMode("teach");
+
+if("speechSynthesis" in window){ speechSynthesis.onvoiceschanged = refreshAccents; }
+showLetter("A");
+renderStory();
+setMode("story");
+</script>
+</body></html>
