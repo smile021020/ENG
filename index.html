@@ -272,6 +272,30 @@ function refreshAccents(){
     b.classList.toggle("off", !hasVoice(b.dataset.lang));
   });
 }
+/* ---------- alphabet (letter names) and phonics (letter sounds) ----------
+   A speech engine reads text, not sounds, so each one is a respelling that it should say the right way.
+   "ay" is the name of A. "buh" is the sound of B. If one sounds wrong on the tablet, change it here. */
+const LNAME = {A:"ay",B:"bee",C:"see",D:"dee",E:"ee",F:"eff",G:"jee",H:"aitch",I:"eye",J:"jay",K:"kay",L:"ell",M:"em",
+  N:"en",O:"oh",P:"pee",Q:"cue",R:"are",S:"ess",T:"tee",U:"you",V:"vee",W:"double you",X:"ex",Y:"why",Z:"zee"};
+const LSOUND = {A:"aah",B:"buh",C:"kuh",D:"duh",E:"eh",F:"fuh",G:"guh",H:"huh",I:"ih",J:"juh",K:"kuh",L:"luh",M:"mmm",
+  N:"nnn",O:"ah",P:"puh",Q:"kwuh",R:"ruh",S:"sss",T:"tuh",U:"uh",V:"vuh",W:"wuh",X:"ks",Y:"yuh",Z:"zzz"};
+function letterName(L, lang){
+  if(L === "Z" && lang === "en-GB") return "zed";
+  return LNAME[L];
+}
+// same US / UK buttons as accentButtons, but the text can depend on the accent
+function accentButtonsFn(textFn){
+  const frag = document.createDocumentFragment();
+  ACCENTS.forEach(([name, lang]) => {
+    const b = document.createElement("button");
+    b.className = "btn accent";
+    b.dataset.lang = lang;
+    b.textContent = "🔊 " + name;
+    b.onclick = () => say(textFn(lang), lang);
+    frag.appendChild(b);
+  });
+  return frag;
+}
 function accentButtons(word){
   const frag = document.createDocumentFragment();
   ACCENTS.forEach(([name, lang]) => {
@@ -594,42 +618,42 @@ function quizScene(mood){
 
 /* ---------- Story data: letter, sentence ({ } marks the target word), word, icon ---------- */
 const PAGES = [
-  ["A","Webby wakes up. Oh no! Her {Apple} is gone!","Apple","apple"],
-  ["B","Only a little {Bag} is left. And there are cat footprints!","Bag","bag"],
-  ["C","A {Cat} runs away with the apple! Oink oink!","Cat","cat"],
-  ["D","A {Dog} hears Webby. “Let’s chase the cat together!”","Dog","dog"],
-  ["E","They run past a sleeping {Elephant}. Achoo!","Elephant","elephant"],
-  ["F","The sneeze makes a big {Fountain}. Splash!","Fountain","fountain"],
-  ["G","A tall {Giraffe} says, “The cat went up the hill!”","Giraffe","giraffe"],
-  ["H","The wind blows Webby’s {Hat} away. Whoosh!","Hat","hat"],
-  ["I","A kind man gives them {Ice cream}. Yum!","Ice cream","icecream"],
-  ["J","He pours some {Juice} too. Glug glug!","Juice","juice"],
+  ["A","Oh no! Webby’s {Apple} is gone!","Apple","apple"],
+  ["B","Webby sees a {Bag}. And cat feet!","Bag","bag"],
+  ["C","A {Cat} has the apple! Run, Webby!","Cat","cat"],
+  ["D","A {Dog} says, “Let’s go!”","Dog","dog"],
+  ["E","A big {Elephant} is here. Shh!","Elephant","elephant"],
+  ["F","The {Fountain} goes splash!","Fountain","fountain"],
+  ["G","A tall {Giraffe} says, “Look up!”","Giraffe","giraffe"],
+  ["H","The wind! Webby’s {Hat} is gone. Whoosh!","Hat","hat"],
+  ["I","A man gives us {Ice cream}. Yum!","Ice cream","icecream"],
+  ["J","He gives us {Juice}. Glug glug!","Juice","juice"],
   ["K","Look up! The cat is on a {Kite}!","Kite","kite"],
-  ["L","A {Lion} roars. ROAR! The cat falls down.","Lion","lion"],
-  ["M","A {Monkey} jumps and catches the cat.","Monkey","monkey"],
-  ["N","A little bird sings in her {Nest}.","Nest","nest"],
-  ["O","The cat says, “Sorry! I was hungry. I ate an {Orange}, and I took your apple.”","Orange","orange"],
-  ["P","Webby smiles. “It’s okay. Let’s eat {Pizza}!”","Pizza","pizza"],
-  ["Q","A {Queen} hears the happy noise.","Queen","queen"],
-  ["R","She comes riding a {Rabbit}.","Rabbit","rabbit"],
-  ["S","She brings a big {Sandwich} for everyone.","Sandwich","sandwich"],
-  ["T","They sit under a big {Tree}.","Tree","tree"],
-  ["U","Rain! They hide under an {Umbrella}.","Umbrella","umbrella"],
-  ["V","A {Van} drives up with more friends.","Van","van"],
-  ["W","The friends bring cold {Water}. Glug glug!","Water","water"],
+  ["L","A {Lion} says ROAR! The cat falls.","Lion","lion"],
+  ["M","A {Monkey} gets the cat!","Monkey","monkey"],
+  ["N","A little bird is in a {Nest}.","Nest","nest"],
+  ["O","“Sorry!” says Cat. “I was hungry. Here is an {Orange}.”","Orange","orange"],
+  ["P","Webby says, “It’s okay! Let’s eat {Pizza}!”","Pizza","pizza"],
+  ["Q","A {Queen} is here.","Queen","queen"],
+  ["R","She comes on a {Rabbit}.","Rabbit","rabbit"],
+  ["S","She has a big {Sandwich} for us.","Sandwich","sandwich"],
+  ["T","We sit under a big {Tree}.","Tree","tree"],
+  ["U","Rain! We go under an {Umbrella}.","Umbrella","umbrella"],
+  ["V","A {Van} comes. More friends!","Van","van"],
+  ["W","The friends have {Water}. Glug glug!","Water","water"],
   ["X","The cat gives Webby a {Box}.","Box","box"],
-  ["Y","Inside are a new apple and a yellow {Yo-yo}.","Yo-yo","yoyo"],
-  ["Z","“Thank you!” Now they all go to see a {Zebra}!","Zebra","zebra"]
+  ["Y","Inside: a new apple and a {Yo-yo}!","Yo-yo","yoyo"],
+  ["Z","“Thank you!” Now we see a {Zebra}!","Zebra","zebra"]
 ].map(a => ({letter:a[0], text:a[1], word:a[2], key:a[3]}));
 
-// five chapters: [first page, one past the last page]
-const CH = [[0,5],[5,10],[10,15],[15,20],[20,26]];
+// groups of three letters: [first page, one past the last page]
+const CH = [[0,3],[3,6],[6,9],[9,12],[12,15],[15,18],[18,21],[21,24],[24,26]];
 const SIM = [["cat","lion"],["juice","water"],["bag","box"],["tree","nest"]];
 function similar(a, b){ return SIM.some(p => (p[0] === a && p[1] === b) || (p[0] === b && p[1] === a)); }
 
 // phase: "story" -> "quiz" (word hidden, listen and pick) -> "chapterEnd" -> next chapter ... -> "end"
 let phase = "story", ch = 0, idx = 0, qOrder = [], qi = 0;
-let chStars = [0,0,0,0,0], solved = false, triedWrong = false, wrongTaps = 0;
+let chStars = CH.map(() => 0), solved = false, triedWrong = false, wrongTaps = 0;
 
 /* ---------- saved on this device only: students and quiz results ---------- */
 const LOGKEY = "webby-log-v1", KIDSKEY = "webby-kids-v1", WHOKEY = "webby-who-v1";
@@ -744,6 +768,17 @@ function renderPage(){
   r2.appendChild(el("span", "lab", p.letter + " is for " + p.word + ":"));
   r2.appendChild(accentButtons(p.word));
   right.appendChild(r2);
+
+  // alphabet = what the letter is called, phonics = the sound it makes
+  const r2b = el("div", "row");
+  r2b.appendChild(el("span", "lab", p.letter + " " + p.letter.toLowerCase() + ":"));
+  const nameBtn = el("button", "btn", "🔊 Name");
+  nameBtn.onclick = () => say(letterName(p.letter, voice), voice);
+  const soundBtn = el("button", "btn", "🔊 Sound");
+  soundBtn.onclick = () => say(LSOUND[p.letter], voice);
+  r2b.appendChild(nameBtn);
+  r2b.appendChild(soundBtn);
+  right.appendChild(r2b);
 
   const r3 = el("div", "row");
   const last = idx === CH[ch][1] - 1;
@@ -1072,7 +1107,7 @@ function renderEnd(){
   root.appendChild(el("div", "story", "The End. Oink oink!"));
   const row = el("div", "row");
   const again = el("button", "btn main", "Play again");
-  again.onclick = () => { chStars = [0,0,0,0,0]; startChapter(0); };
+  again.onclick = () => { chStars = CH.map(() => 0); startChapter(0); };
   row.appendChild(again);
   root.appendChild(row);
 }
@@ -1114,10 +1149,14 @@ function showLetter(letter){
   });
   const card = document.getElementById("card");
   card.innerHTML = "";
-  const lb = el("button", "btn", "🔊 " + letter);
-  lb.style.cssText = "display:block;margin:0 auto 8px";
-  lb.onclick = () => say(letter, "en-US");
-  card.appendChild(lb);
+  const lr1 = el("div", "row");
+  lr1.appendChild(el("span", "lab", "Name"));
+  lr1.appendChild(accentButtonsFn(lang => letterName(letter, lang)));
+  card.appendChild(lr1);
+  const lr2 = el("div", "row");
+  lr2.appendChild(el("span", "lab", "Sound"));
+  lr2.appendChild(accentButtonsFn(() => LSOUND[letter]));
+  card.appendChild(lr2);
   const sp = el("button", "btn sm speedbtn", slow ? "🐢 Slow" : "🐇 Normal");
   sp.style.cssText = "display:block;margin:0 auto 8px";
   sp.onclick = toggleSpeed;
