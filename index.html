@@ -27,7 +27,7 @@ h1{text-align:center;color:var(--pink);margin:2px 0 6px;font-size:28px}
 }
 .scene{text-align:center;margin:4px 0}
 .scene svg{width:100%;max-width:440px;height:auto;max-height:170px}
-.story{font-size:28px;text-align:center;line-height:1.45;margin:6px 0 10px}
+.story{font-size:28px;text-align:center;line-height:1.45;margin:6px 0 10px;min-height:5.4em}
 .story b{color:var(--pink);font-size:36px}
 .starsrow{font-size:22px;text-align:center;line-height:1.3;margin:4px 0 8px}
 .row{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;margin:8px 0}
@@ -59,9 +59,16 @@ h1{text-align:center;color:var(--pink);margin:2px 0 6px;font-size:28px}
 .prow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
 .plab{font-size:16px;color:#777;min-width:64px}
 .pop .chips{margin:0;justify-content:flex-start}
+#tabs .quizgo{width:auto;border-radius:22px;padding:0 16px;background:var(--pink);color:#fff;font-size:18px}
 .choice.lt{width:150px;height:112px;font-size:44px;font-weight:bold;color:var(--pink)}
 .scene.bigpic svg{max-width:220px;max-height:200px;width:auto;height:200px;overflow:visible}
-.bigbtn{font-size:26px;padding:16px 36px;border-radius:22px}
+.navbtn{width:150px;padding-left:8px;padding-right:8px;white-space:nowrap}
+.wordlab{font-size:24px;text-align:center;margin-top:8px;white-space:nowrap}
+.bigbtn{font-size:26px;padding:16px 0;width:200px;border-radius:22px}
+.pdots{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:620px}
+.pd{width:42px;height:42px;border-radius:50%;border:2px solid var(--soft);background:#fff;font-size:18px;font-weight:bold;color:#c07a96;cursor:pointer;padding:0}
+.pd.done{background:var(--soft);color:#8a2a52}
+.pd.now{background:var(--pink);border-color:var(--pink);color:#fff}
 .homebtns{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin:10px 0 6px}
 .homebtns .btn{font-size:28px;padding:18px 34px;border-radius:24px;min-width:200px}
 .homebtns .btn.tchr{background:#fff;border:2px solid var(--soft);font-size:20px;min-width:0;padding:12px 22px;align-self:center}
@@ -112,10 +119,7 @@ h1{text-align:center;color:var(--pink);margin:2px 0 6px;font-size:28px}
 <div id="storyPanel" class="panel hidden"></div>
 <div id="teachPanel" class="panel hidden"></div>
 <div id="sheet"></div>
-<div id="abcPanel" class="panel hidden">
-  <div id="tabs"></div>
-  <div id="card"></div>
-</div>
+<div id="abcPanel" class="panel hidden"></div>
 <div id="notice" class="notice hidden"></div>
 
 <script>
@@ -646,14 +650,15 @@ const PAGES = [
   ["Z","“Thank you!” Now we see a {Zebra}!","Zebra","zebra"]
 ].map(a => ({letter:a[0], text:a[1], word:a[2], key:a[3]}));
 
-// groups of three letters: [first page, one past the last page]
-const CH = [[0,3],[3,6],[6,9],[9,12],[12,15],[15,18],[18,21],[21,24],[24,26]];
 const SIM = [["cat","lion"],["juice","water"],["bag","box"],["tree","nest"]];
 function similar(a, b){ return SIM.some(p => (p[0] === a && p[1] === b) || (p[0] === b && p[1] === a)); }
 
-// phase: "story" -> "quiz" (word hidden, listen and pick) -> "chapterEnd" -> next chapter ... -> "end"
-let phase = "story", ch = 0, idx = 0, qOrder = [], qi = 0;
-let chStars = CH.map(() => 0), solved = false, triedWrong = false, wrongTaps = 0;
+// Story: phase "story" -> "end". idx is the page (0 = A).
+let phase = "story", idx = 0, maxIdx = 0;
+// ABC: groups of four letters. aphase "cards" -> "quiz" (picture) -> "quiz2" (letter) -> "groupEnd"
+const AG = [[0,4],[4,8],[8,12],[12,16],[16,20],[20,24],[24,26]];
+let ag = 0, aLetter = "A", aphase = "cards", qOrder = [], qi = 0;
+let aStars = AG.map(() => 0), solved = false, triedWrong = false, wrongTaps = 0;
 
 /* ---------- saved on this device only: students and quiz results ---------- */
 const LOGKEY = "webby-log-v1", KIDSKEY = "webby-kids-v1", WHOKEY = "webby-who-v1";
@@ -680,7 +685,6 @@ function shuffle(a){
   }
   return r;
 }
-function totalStars(){ return chStars.reduce((a, b) => a + b, 0); }
 function sentenceHtml(text){
   const a = text.indexOf("{");
   const b = text.indexOf("}");
@@ -692,18 +696,16 @@ function plainSentence(text){
 }
 // two wrong pictures: taught icons first, never look-alikes
 function distractors(p){
-  const seen = PAGES.slice(0, CH[ch][1]).map(x => x.key).concat(["banana","duck"]);
+  const seen = PAGES.slice(0, AG[ag][1]).map(x => x.key).concat(["banana","duck"]);
   const pool = shuffle(seen.filter(k => k !== p.key && !similar(k, p.key)));
   const out = [];
   pool.forEach(k => { if(out.length < 2 && out.every(o => !similar(o, k))) out.push(k); });
   return out;
 }
 
-function startChapter(i){
-  ch = i;
-  idx = CH[i][0];
+function startChapter(){
+  idx = 0;
   phase = "story";
-  chStars[i] = 0;
   renderStory();
 }
 
@@ -711,32 +713,34 @@ function renderStory(){
   stopReading();
   pauseBtn = null;
   if(phase === "story") renderPage();
-  else if(phase === "quiz") renderQuiz();
-  else if(phase === "quiz2") renderLetterQuiz();
-  else if(phase === "chapterEnd") renderChapterEnd();
   else renderEnd();
   refreshAccents();
 }
 
-function chipsEl(){
-  const row = el("div", "chips");
-  CH.forEach((c, i) => {
-    const lab = PAGES[c[0]].letter + "–" + PAGES[c[1] - 1].letter;
-    const b = el("button", "chip" + (i === ch ? " on" : ""), lab);
-    b.onclick = () => startChapter(i);
-    row.appendChild(b);
-  });
-  return row;
+function renderAbc(){
+  stopReading();
+  pauseBtn = null;
+  if(aphase === "cards") renderCards();
+  else if(aphase === "quiz") renderQuiz();
+  else if(aphase === "quiz2") renderLetterQuiz();
+  else renderGroupEnd();
+  refreshAccents();
 }
+
 
 function renderPage(){
   const root = document.getElementById("storyPanel");
   root.innerHTML = "";
   const top = el("div", "topbar");
-  const dots = el("div", "dots");
-  for(let i = CH[ch][0]; i < CH[ch][1]; i++){
-    dots.appendChild(el("div", "dot" + (i < idx ? " done" : (i === idx ? " now" : "")), PAGES[i].letter));
-  }
+  // A to Z: tap any letter to jump back (or ahead) to that page. Pages already seen stay filled in.
+  maxIdx = Math.max(maxIdx, idx);
+  const dots = el("div", "pdots");
+  PAGES.forEach((pg, i) => {
+    const b = el("button", "pd" + (i === idx ? " now" : (i <= maxIdx ? " done" : "")), pg.letter);
+    b.setAttribute("aria-label", "Go to " + pg.letter);
+    b.onclick = () => { if(i !== idx){ idx = i; renderStory(); } };
+    dots.appendChild(b);
+  });
   top.appendChild(dots);
   top.appendChild(optionsEl("story"));
   root.appendChild(top);
@@ -762,44 +766,29 @@ function renderPage(){
   };
   pauseBtn = read;
   r1.appendChild(read);
+  const spd = el("button", "btn speedbtn", slow ? "🐢 Slow" : "🐇 Normal");
+  spd.onclick = toggleSpeed;
+  r1.appendChild(spd);
   right.appendChild(r1);
 
-  const r2 = el("div", "row");
-  r2.appendChild(el("span", "lab", p.letter + " is for " + p.word + ":"));
-  r2.appendChild(accentButtons(p.word));
-  right.appendChild(r2);
 
-  // alphabet = what the letter is called, phonics = the sound it makes
-  const r2b = el("div", "row");
-  r2b.appendChild(el("span", "lab", p.letter + " " + p.letter.toLowerCase() + ":"));
-  const nameBtn = el("button", "btn", "🔊 Name");
-  nameBtn.onclick = () => say(letterName(p.letter, voice), voice);
-  const soundBtn = el("button", "btn", "🔊 Sound");
-  soundBtn.onclick = () => say(LSOUND[p.letter], voice);
-  r2b.appendChild(nameBtn);
-  r2b.appendChild(soundBtn);
-  right.appendChild(r2b);
 
   const r3 = el("div", "row");
-  const last = idx === CH[ch][1] - 1;
-  const next = el("button", "btn main", last ? "Quiz time ➡️" : "Next ➡️");
+  const last = idx === PAGES.length - 1;
+  const next = el("button", "btn main navbtn", last ? "The End ➡️" : "Next ➡️");
   next.onclick = () => {
     if(last){
-      phase = "quiz";
-      qOrder = shuffle(PAGES.map((x, i) => i).slice(CH[ch][0], CH[ch][1]));
-      qi = 0;
-      chStars[ch] = 0;
+      phase = "end";
     } else {
       idx++;
     }
     renderStory();
   };
   const atFirst = idx === 0;
-  const back = el("button", "btn", "⬅️ Back");
+  const back = el("button", "btn navbtn", "⬅️ Back");
   back.disabled = atFirst;
   back.onclick = () => {
-    if(idx > CH[ch][0]){ idx--; }
-    else if(ch > 0){ ch--; idx = CH[ch][1] - 1; }
+    if(idx > 0) idx--;
     renderStory();
   };
   r3.appendChild(back);
@@ -813,10 +802,8 @@ function renderPage(){
 
 // leave the quiz for the home page. Two taps (ask first) so an accidental touch does nothing.
 function leaveQuiz(){
-  phase = "story";
-  idx = CH[ch][0];
-  chStars[ch] = 0;
-  renderStory();
+  aphase = "cards";
+  renderAbc();
   setMode("home");
 }
 // a button that asks "are you sure?" first. Used for anything a stray touch must not trigger.
@@ -868,19 +855,15 @@ function optionsEl(kind){
   paint();
   pop.appendChild(vr);
 
-  const sr = el("div", "prow");
-  sr.appendChild(el("span", "plab", "Speed"));
-  sr.appendChild(el("button", "btn sm speedbtn", slow ? "🐢 Slow" : "🐇 Normal"));
-  sr.lastChild.onclick = toggleSpeed;
-  pop.appendChild(sr);
-
   if(kind === "story"){
-    const cr = el("div", "prow");
-    cr.appendChild(el("span", "plab", "Chapter"));
-    cr.appendChild(chipsEl());
-    pop.appendChild(cr);
-    pop.appendChild(confirmRow("⏮ First page", "Go back to A?", "Yes", () => startChapter(0)));
+    pop.appendChild(confirmRow("⏮ First page", "Go back to A?", "Yes", startChapter));
   } else {
+    const sr = el("div", "prow");
+    sr.appendChild(el("span", "plab", "Speed"));
+    sr.appendChild(el("button", "btn sm speedbtn", slow ? "🐢 Slow" : "🐇 Normal"));
+    sr.lastChild.onclick = toggleSpeed;
+    pop.appendChild(sr);
+
     pop.appendChild(confirmRow("🏠 Back to start", "Leave the quiz?", "Yes, go home", leaveQuiz));
   }
   wrap.appendChild(gear);
@@ -889,7 +872,7 @@ function optionsEl(kind){
 }
 
 function renderQuiz(){
-  const root = document.getElementById("storyPanel");
+  const root = document.getElementById("abcPanel");
   root.innerHTML = "";
   solved = false;
   triedWrong = false;
@@ -938,11 +921,11 @@ function renderQuiz(){
     qi++;
     if(qi >= qOrder.length){
       // part 2 of the chapter quiz: picture -> first letter
-      phase = "quiz2";
-      qOrder = shuffle(PAGES.map((x, i) => i).slice(CH[ch][0], CH[ch][1]).filter(i => PAGES[i].letter !== "X"));
+      aphase = "quiz2";
+      qOrder = shuffle(PAGES.map((x, i) => i).slice(AG[ag][0], AG[ag][1]).filter(i => PAGES[i].letter !== "X"));
       qi = 0;
     }
-    renderStory();
+    renderAbc();
   };
   nr.appendChild(next);
   right.appendChild(nr);
@@ -963,12 +946,12 @@ function confusable(a, b){
 }
 // a wrong letter from the letters taught so far, never one that looks like the right one
 function letterDistractor(p){
-  const pool = PAGES.slice(0, CH[ch][1]).map(x => x.letter)
+  const pool = PAGES.slice(0, AG[ag][1]).map(x => x.letter)
     .filter(L => L !== p.letter && L !== "X" && !confusable(L, p.letter));
   return shuffle(pool)[0];
 }
 function renderLetterQuiz(){
-  const root = document.getElementById("storyPanel");
+  const root = document.getElementById("abcPanel");
   root.innerHTML = "";
   solved = false;
   triedWrong = false;
@@ -1014,8 +997,8 @@ function renderLetterQuiz(){
   next.disabled = true;
   next.onclick = () => {
     qi++;
-    if(qi >= qOrder.length) phase = "chapterEnd";
-    renderStory();
+    if(qi >= qOrder.length) aphase = "groupEnd";
+    renderAbc();
   };
   nr.appendChild(next);
   right.appendChild(nr);
@@ -1033,7 +1016,7 @@ function pickLetter(btn, correct, p){
   if(correct){
     solved = true;
     btn.classList.add("ok");
-    if(!triedWrong) chStars[ch]++;
+    if(!triedWrong) aStars[ag]++;
     logAnswer(p, !triedWrong, wrongTaps, "L");
     fb.textContent = p.word + " starts with " + p.letter + "! ⭐";
     document.getElementById("nextBtn").disabled = false;
@@ -1050,7 +1033,7 @@ function pickLetter(btn, correct, p){
 
 // how many stars a chapter can give: one per picture question plus one per letter question
 function chapterMax(i){
-  const pages = PAGES.slice(CH[i][0], CH[i][1]);
+  const pages = PAGES.slice(AG[i][0], AG[i][1]);
   return pages.length + pages.filter(p => p.letter !== "X").length;
 }
 
@@ -1060,7 +1043,7 @@ function pick(btn, correct, p){
   if(correct){
     solved = true;
     btn.classList.add("ok");
-    if(!triedWrong) chStars[ch]++;
+    if(!triedWrong) aStars[ag]++;
     logAnswer(p, !triedWrong, wrongTaps);
     document.getElementById("scene").innerHTML = quizScene("happy");
     fb.textContent = "Yes! " + p.word + "! ⭐";
@@ -1076,24 +1059,36 @@ function pick(btn, correct, p){
   }
 }
 
-function renderChapterEnd(){
-  const root = document.getElementById("storyPanel");
+function renderGroupEnd(){
+  const root = document.getElementById("abcPanel");
   root.innerHTML = "";
-  const n = chapterMax(ch);
+  const n = chapterMax(ag);
   const scene = el("div", "scene");
   scene.innerHTML = quizScene("happy");
   root.appendChild(scene);
-  root.appendChild(el("div", "story", "Chapter " + (ch + 1) + " done! " + chStars[ch] + " / " + n + " stars"));
-  root.appendChild(el("div", "starsrow", "⭐".repeat(chStars[ch])));
+  root.appendChild(el("div", "story", "Great job! " + aStars[ag] + " / " + n + " stars"));
+  root.appendChild(el("div", "starsrow", "⭐".repeat(aStars[ag])));
   const row = el("div", "row");
-  const last = ch === CH.length - 1;
-  const go = el("button", "btn main", last ? "See my stars ➡️" : "Next chapter ➡️");
+  const again = el("button", "btn", "📝 Quiz again");
+  again.onclick = startQuiz;
+  row.appendChild(again);
+  const last = ag === AG.length - 1;
+  const go = el("button", "btn main", last ? "Back to letters" : "Next letters ➡️");
   go.onclick = () => {
-    if(last){ phase = "end"; renderStory(); }
-    else startChapter(ch + 1);
+    if(!last) ag++;
+    aLetter = PAGES[AG[ag][0]].letter;
+    aphase = "cards";
+    renderAbc();
   };
   row.appendChild(go);
   root.appendChild(row);
+}
+function startQuiz(){
+  aphase = "quiz";
+  qOrder = shuffle(PAGES.map((x, i) => i).slice(AG[ag][0], AG[ag][1]));
+  qi = 0;
+  aStars[ag] = 0;
+  renderAbc();
 }
 
 function renderEnd(){
@@ -1102,53 +1097,74 @@ function renderEnd(){
   const scene = el("div", "scene");
   scene.innerHTML = quizScene("happy");
   root.appendChild(scene);
-  root.appendChild(el("div", "story", "Great job! " + totalStars() + " / " + CH.reduce((s, c, i) => s + chapterMax(i), 0) + " stars!"));
-  root.appendChild(el("div", "starsrow", "⭐".repeat(totalStars())));
   root.appendChild(el("div", "story", "The End. Oink oink!"));
   const row = el("div", "row");
-  const again = el("button", "btn main", "Play again");
-  again.onclick = () => { chStars = CH.map(() => 0); startChapter(0); };
+  const again = el("button", "btn main", "Read again");
+  again.onclick = startChapter;
   row.appendChild(again);
   root.appendChild(row);
 }
 
-/* ---------- ABC cards (A to Z) ---------- */
+/* ---------- ABC: letters in groups of four, then a quiz ---------- */
 const DATA = {
-  A:[["Apple","🍎"],["Ant","🐜"],["Airplane","✈️"]],
-  B:[["Banana","🍌"],["Bear","🐻"],["Ball","⚽"]],
-  C:[["Cat","🐱"],["Car","🚗"],["Cake","🍰"]],
-  D:[["Dog","🐶"],["Duck","🦆"],["Drum","🥁"]],
-  E:[["Egg","🥚"],["Elephant","🐘"],["Eagle","🦅"]],
-  F:[["Fish","🐟"],["Frog","🐸"],["Flower","🌸"]],
-  G:[["Grape","🍇"],["Giraffe","🦒"],["Gift","🎁"]],
-  H:[["Hat","🎩"],["Horse","🐴"],["House","🏠"]],
-  I:[["Ice cream","🍦"],["Insect","🐞"],["Island","🏝️"]],
-  J:[["Juice","🧃"],["Jacket","🧥"],["Jeep","🚙"]],
-  K:[["Kite","🪁"],["King","🤴"],["Key","🔑"]],
-  L:[["Lion","🦁"],["Lemon","🍋"],["Lamp","💡"]],
-  M:[["Monkey","🐵"],["Moon","🌙"],["Milk","🥛"]],
-  N:[["Nose","👃"],["Nut","🥜"],["Night","🌃"]],
-  O:[["Orange","🍊"],["Owl","🦉"],["Octopus","🐙"]],
-  P:[["Pig","🐷"],["Pizza","🍕"],["Panda","🐼"]],
-  Q:[["Queen","👸"],["Question","❓"],["Quiet","🤫"]],
-  R:[["Rabbit","🐰"],["Rain","🌧️"],["Robot","🤖"]],
-  S:[["Sun","☀️"],["Snake","🐍"],["Star","⭐"]],
-  T:[["Tiger","🐯"],["Tree","🌳"],["Train","🚆"]],
-  U:[["Umbrella","☂️"],["Unicorn","🦄"],["Up","⬆️"]],
-  V:[["Violin","🎻"],["Van","🚐"],["Vegetable","🥦"]],
-  W:[["Whale","🐳"],["Watch","⌚"],["Water","💧"]],
-  X:[["Box","📦"],["Fox","🦊"],["Xylophone","🎶"]],
-  Y:[["Yellow","💛"],["Yacht","⛵"],["Yo-yo","🪀"]],
-  Z:[["Zebra","🦓"],["Zipper","🤐"],["Zero","0️⃣"]]
+  A:[["Apple","🍎"],["Ant","🐜"]],
+  B:[["Bag","🎒"],["Bear","🐻"]],
+  C:[["Cat","🐱"],["Car","🚗"]],
+  D:[["Dog","🐶"],["Duck","🦆"]],
+  E:[["Egg","🥚"],["Elephant","🐘"]],
+  F:[["Fountain","⛲"],["Fish","🐟"]],
+  G:[["Grape","🍇"],["Giraffe","🦒"]],
+  H:[["Hat","🎩"],["Horse","🐴"]],
+  I:[["Ice cream","🍦"],["Insect","🐞"]],
+  J:[["Juice","🧃"],["Jacket","🧥"]],
+  K:[["Kite","🪁"],["King","🤴"]],
+  L:[["Lion","🦁"],["Lemon","🍋"]],
+  M:[["Monkey","🐵"],["Moon","🌙"]],
+  N:[["Nest","🪺"],["Nose","👃"]],
+  O:[["Orange","🍊"],["Owl","🦉"]],
+  P:[["Pig","🐷"],["Pizza","🍕"]],
+  Q:[["Queen","👸"],["Question","❓"]],
+  R:[["Rabbit","🐰"],["Rain","🌧️"]],
+  S:[["Sandwich","🥪"],["Sun","☀️"]],
+  T:[["Tiger","🐯"],["Tree","🌳"]],
+  U:[["Umbrella","☂️"],["Unicorn","🦄"]],
+  V:[["Violin","🎻"],["Van","🚐"]],
+  W:[["Water","💧"],["Whale","🐳"]],
+  X:[["Box","📦"],["Fox","🦊"]],
+  Y:[["Yellow","💛"],["Yo-yo","🪀"]],
+  Z:[["Zebra","🦓"],["Zipper","🤐"]]
 };
-const letters = Object.keys(DATA);
 
-function showLetter(letter){
-  document.querySelectorAll("#tabs button").forEach(b => {
-    b.className = (b.textContent === letter) ? "on" : "";
+function renderCards(){
+  const root = document.getElementById("abcPanel");
+  root.innerHTML = "";
+  const g = AG[ag];
+
+  const groups = el("div", "chips");
+  AG.forEach((x, i) => {
+    const b = el("button", "chip" + (i === ag ? " on" : ""), PAGES[x[0]].letter + "–" + PAGES[x[1] - 1].letter);
+    b.onclick = () => { ag = i; aLetter = PAGES[x[0]].letter; renderAbc(); };
+    groups.appendChild(b);
   });
-  const card = document.getElementById("card");
-  card.innerHTML = "";
+  root.appendChild(groups);
+
+  if(PAGES.slice(g[0], g[1]).every(p => p.letter !== aLetter)) aLetter = PAGES[g[0]].letter;
+  const tabs = el("div");
+  tabs.id = "tabs";
+  for(let i = g[0]; i < g[1]; i++){
+    const L = PAGES[i].letter;
+    const b = el("button", L === aLetter ? "on" : "", L);
+    b.onclick = () => { aLetter = L; renderAbc(); };
+    tabs.appendChild(b);
+  }
+  const qb = el("button", "quizgo", "📝 Quiz");
+  qb.onclick = startQuiz;
+  tabs.appendChild(qb);
+  root.appendChild(tabs);
+
+  const letter = aLetter;
+  const card = el("div");
+  card.id = "card";
   const lr1 = el("div", "row");
   lr1.appendChild(el("span", "lab", "Name"));
   lr1.appendChild(accentButtonsFn(lang => letterName(letter, lang)));
@@ -1157,11 +1173,6 @@ function showLetter(letter){
   lr2.appendChild(el("span", "lab", "Sound"));
   lr2.appendChild(accentButtonsFn(() => LSOUND[letter]));
   card.appendChild(lr2);
-  const sp = el("button", "btn sm speedbtn", slow ? "🐢 Slow" : "🐇 Normal");
-  sp.style.cssText = "display:block;margin:0 auto 8px";
-  sp.onclick = toggleSpeed;
-  card.appendChild(sp);
-  refreshSpeedBtns();
   card.appendChild(el("p", "big", letter + " " + letter.toLowerCase()));
   DATA[letter].forEach(([word, emoji]) => {
     const row = el("div", "w");
@@ -1170,15 +1181,8 @@ function showLetter(letter){
     row.appendChild(accentButtons(word));
     card.appendChild(row);
   });
-  refreshAccents();
+  root.appendChild(card);
 }
-const tabs = document.getElementById("tabs");
-letters.forEach(l => {
-  const b = document.createElement("button");
-  b.textContent = l;
-  b.onclick = () => showLetter(l);
-  tabs.appendChild(b);
-});
 
 /* ---------- top navigation ---------- */
 /* ---------- Teacher tab: students, results, printable worksheets ---------- */
@@ -1251,7 +1255,7 @@ function renderTeacher(){
 
   root.appendChild(el("div", "t-h", "Printable worksheets"));
   const r2 = el("div", "t-row");
-  CH.forEach((c, i) => {
+  AG.forEach((c, i) => {
     const b = el("button", "btn sm", "🖨️ " + PAGES[c[0]].letter + "–" + PAGES[c[1] - 1].letter);
     b.onclick = () => openSheet(i);
     r2.appendChild(b);
@@ -1278,7 +1282,7 @@ function fmtDate(t){
 }
 
 function openSheet(i){
-  const a = CH[i][0], b = CH[i][1];
+  const a = AG[i][0], b = AG[i][1];
   const items = PAGES.slice(a, b);
   const sheet = document.getElementById("sheet");
   let h = '<div class="tool"><button class="btn main" id="shPrint">🖨️ Print</button><button class="btn" id="shClose">Close</button></div>';
@@ -1343,7 +1347,7 @@ document.getElementById("navStory").onclick = () => setMode("story");
 document.getElementById("navAbc").onclick = () => setMode("abc");
 
 if("speechSynthesis" in window){ speechSynthesis.onvoiceschanged = refreshAccents; }
-showLetter("A");
+renderAbc();
 renderStory();
 renderHome();
 setMode("home");
