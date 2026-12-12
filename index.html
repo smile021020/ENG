@@ -62,6 +62,11 @@ h1{text-align:center;color:var(--pink);margin:2px 0 6px;font-size:28px}
 #tabs .quizgo{width:auto;border-radius:22px;padding:0 16px;background:var(--pink);color:#fff;font-size:18px}
 .choice.lt{width:150px;height:112px;font-size:44px;font-weight:bold;color:var(--pink)}
 .scene.bigpic svg{max-width:220px;max-height:200px;width:auto;height:200px;overflow:visible}
+.recgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin:6px 0}
+.reccell{display:flex;align-items:center;gap:6px;border:2px solid #eee;border-radius:14px;padding:6px 8px}
+.reccell.has{border-color:#a5d6a7;background:#f1fbf1}
+.recL{font-size:22px;font-weight:bold;color:var(--pink);width:52px;white-space:nowrap;flex:none}
+.reccell .btn{white-space:nowrap;padding-left:10px;padding-right:10px}
 .navbtn{width:150px;padding-left:8px;padding-right:8px;white-space:nowrap}
 .wordlab{font-size:24px;text-align:center;margin-top:8px;white-space:nowrap}
 .bigbtn{font-size:26px;padding:16px 0;width:200px;border-radius:22px}
@@ -144,13 +149,56 @@ function hasVoice(lang){
   return vs.some(v => v.lang.replace("_","-").toLowerCase() === lang.toLowerCase());
 }
 // builds an utterance, or tells the user why it cannot (returns null)
+/* ---------- which computer voice to use ----------
+   An iPad has many English voices, some of them joke voices. Use the one the teacher picked;
+   otherwise prefer a downloaded Enhanced / Premium voice, then a known good one. */
+const VOICEKEY = "webby-voice-v1";
+let voiceChoice = loadKey(VOICEKEY) || {};
+const NOVELTY = /Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Ralph|Kathy|Grandma|Grandpa|Eddy|Flo|Reed|Rocko|Sandy|Shelley/i;
+const PREFER = {
+  "en-US": ["Samantha", "Ava", "Allison", "Susan", "Zoe", "Nicky", "Evan", "Tom", "Alex", "Google US English"],
+  "en-GB": ["Daniel", "Kate", "Serena", "Stephanie", "Arthur", "Martha", "Jamie", "Google UK English Female", "Google UK English Male"]
+};
+function voicesFor(lang){
+  if(!("speechSynthesis" in window)) return [];
+  return speechSynthesis.getVoices().filter(v => v.lang.replace("_","-").toLowerCase() === lang.toLowerCase());
+}
+function voiceScore(v, lang){
+  const id = v.name + " " + (v.voiceURI || "");
+  let sc = 0;
+  if(/premium/i.test(id)) sc += 40;
+  if(/enhanced/i.test(id)) sc += 30;
+  const i = PREFER[lang] ? PREFER[lang].findIndex(n => v.name.indexOf(n) >= 0) : -1;
+  if(i >= 0) sc += 20 - i;
+  return sc;
+}
+function pickVoiceAuto(lang){
+  const saved = voiceChoice[lang];
+  delete voiceChoice[lang];
+  const v = pickVoice(lang);
+  if(saved) voiceChoice[lang] = saved;
+  return v ? v.name : "";
+}
+function pickVoice(lang){
+  const vs = voicesFor(lang);
+  if(vs.length === 0) return null;
+  const chosen = voiceChoice[lang];
+  if(chosen){
+    const v = vs.find(x => x.name === chosen);
+    if(v) return v;
+  }
+  const good = vs.filter(v => !NOVELTY.test(v.name));
+  const pool = good.length ? good : vs;
+  return pool.slice().sort((a, b) => voiceScore(b, lang) - voiceScore(a, lang))[0];
+}
 function makeUtterance(text, lang){
   if(!("speechSynthesis" in window)){ notify("This browser cannot speak."); return null; }
   if(!hasVoice(lang)){ notify("No " + accentName(lang) + " voice on this device"); return null; }
+  stopAudio();
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = lang; u.rate = curRate();
-  const v = speechSynthesis.getVoices().find(x => x.lang.replace("_","-").toLowerCase() === lang.toLowerCase());
+  const v = pickVoice(lang);
   if(v) u.voice = v;
   return u;
 }
@@ -1105,6 +1153,91 @@ function renderEnd(){
   root.appendChild(row);
 }
 
+/* ---------- the teacher's own recordings of the letter sounds ----------
+   Saved in this browser on this iPad (IndexedDB). When a letter has a recording,
+   the ABC page plays it instead of the computer voice. */
+const ADB = "webby-audio", ASTORE = "sounds";
+function openAudioDb(){
+  return new Promise((res, rej) => {
+    try{
+      const r = indexedDB.open(ADB, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore(ASTORE);
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    }catch(e){ rej(e); }
+  });
+}
+function audioDb(mode, fn){
+  return openAudioDb().then(db => new Promise((res, rej) => {
+    const st = db.transaction(ASTORE, mode).objectStore(ASTORE);
+    const rq = fn(st);
+    rq.onsuccess = () => res(rq.result);
+    rq.onerror = () => rej(rq.error);
+  }));
+}
+// letter -> object URL of its recording, loaded once so a tap can play it at once
+const soundURL = {};
+function loadRecorded(){
+  return audioDb("readonly", st => st.getAllKeys())
+    .then(keys => Promise.all(keys.map(k => audioDb("readonly", st => st.get(k)).then(b => { if(b) soundURL[k] = URL.createObjectURL(b); }))))
+    .catch(() => {})
+    .then(() => { if(!document.getElementById("abcPanel").classList.contains("hidden") && aphase === "cards") renderAbc(); });
+}
+let curAudio = null;
+function stopAudio(){
+  if(curAudio){ try{ curAudio.pause(); }catch(e){} curAudio = null; }
+}
+function playRecorded(L){
+  try{ speechSynthesis.cancel(); }catch(e){}
+  stopAudio();
+  curAudio = new Audio(soundURL[L]);
+  curAudio.play().catch(() => notify("Could not play the recording."));
+}
+// Sound button: her recording if there is one, otherwise the computer voice
+function playSound(L, lang){
+  if(soundURL[L]) playRecorded(L);
+  else say(LSOUND[L], lang);
+}
+
+let rec = null, recLetter = null, recTimer = null;
+function startRec(L){
+  if(rec) return;
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder){
+    notify("This browser cannot record. Open the page in Safari.");
+    return;
+  }
+  navigator.mediaDevices.getUserMedia({audio: true}).then(stream => {
+    const type = (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported("audio/mp4")) ? "audio/mp4" : "";
+    const r = type ? new MediaRecorder(stream, {mimeType: type}) : new MediaRecorder(stream);
+    const chunks = [];
+    r.ondataavailable = e => { if(e.data && e.data.size) chunks.push(e.data); };
+    r.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      clearTimeout(recTimer);
+      rec = null; recLetter = null;
+      const blob = new Blob(chunks, {type: r.mimeType || type || "audio/mp4"});
+      if(blob.size === 0){ renderTeacher(); return; }
+      audioDb("readwrite", st => st.put(blob, L)).then(() => {
+        if(soundURL[L]) URL.revokeObjectURL(soundURL[L]);
+        soundURL[L] = URL.createObjectURL(blob);
+        renderTeacher();
+        playRecorded(L);
+      }).catch(() => { notify("Could not save the recording."); renderTeacher(); });
+    };
+    rec = r; recLetter = L;
+    r.start();
+    recTimer = setTimeout(() => { if(rec) rec.stop(); }, 4000);
+    renderTeacher();
+  }).catch(() => notify("Microphone is not allowed. Allow it for this website in Safari."));
+}
+function stopRec(){ if(rec) rec.stop(); }
+function deleteRec(L){
+  audioDb("readwrite", st => st.delete(L)).catch(() => {}).then(() => {
+    if(soundURL[L]){ URL.revokeObjectURL(soundURL[L]); delete soundURL[L]; }
+    renderTeacher();
+  });
+}
+
 /* ---------- ABC: letters in groups of four, then a quiz ---------- */
 const DATA = {
   A:[["Apple","🍎"],["Ant","🐜"]],
@@ -1171,7 +1304,13 @@ function renderCards(){
   card.appendChild(lr1);
   const lr2 = el("div", "row");
   lr2.appendChild(el("span", "lab", "Sound"));
-  lr2.appendChild(accentButtonsFn(() => LSOUND[letter]));
+  if(soundURL[letter]){
+    const sb = el("button", "btn", "🔊 Sound");
+    sb.onclick = () => playRecorded(letter);
+    lr2.appendChild(sb);
+  } else {
+    lr2.appendChild(accentButtonsFn(() => LSOUND[letter]));
+  }
   card.appendChild(lr2);
   card.appendChild(el("p", "big", letter + " " + letter.toLowerCase()));
   DATA[letter].forEach(([word, emoji]) => {
@@ -1252,6 +1391,70 @@ function renderTeacher(){
     });
     root.appendChild(tbl);
   }
+
+  root.appendChild(el("div", "t-h", "Letter sounds (your voice)"));
+  root.appendChild(el("div", "t-small", "Tap Record, say the sound (for B say /b/), then wait or tap Stop. It stops by itself after 4 seconds. The ABC page plays your recording instead of the computer voice."));
+  const grid = el("div", "recgrid");
+  PAGES.forEach(pg => {
+    const L = pg.letter;
+    const cell = el("div", "reccell" + (soundURL[L] ? " has" : ""));
+    cell.appendChild(el("span", "recL", L + " " + L.toLowerCase()));
+    if(recLetter === L){
+      const st = el("button", "btn sm main", "■ Stop");
+      st.onclick = stopRec;
+      cell.appendChild(st);
+    } else {
+      const rb = el("button", "btn sm", soundURL[L] ? "● Redo" : "● Record");
+      rb.disabled = !!rec;
+      rb.onclick = () => startRec(L);
+      cell.appendChild(rb);
+    }
+    if(soundURL[L] && recLetter !== L){
+      const pb = el("button", "btn sm", "▶");
+      pb.setAttribute("aria-label", "Play " + L);
+      pb.onclick = () => playRecorded(L);
+      cell.appendChild(pb);
+      const db = el("button", "btn sm", "✕");
+      db.setAttribute("aria-label", "Delete " + L);
+      let armedDel = false;
+      db.onclick = () => {
+        if(!armedDel){ armedDel = true; db.textContent = "Delete?"; setTimeout(() => { armedDel = false; db.textContent = "✕"; }, 4000); return; }
+        deleteRec(L);
+      };
+      cell.appendChild(db);
+    }
+    grid.appendChild(cell);
+  });
+  root.appendChild(grid);
+  root.appendChild(el("div", "t-small", Object.keys(soundURL).length + " of 26 recorded. Recordings are saved on this iPad, in this browser only."));
+
+  root.appendChild(el("div", "t-h", "Computer voice"));
+  ACCENTS.forEach(([name, lang]) => {
+    const row = el("div", "t-row");
+    row.appendChild(el("span", "", name));
+    const vs = voicesFor(lang);
+    const sel = el("select");
+    sel.id = "voiceSel-" + lang;
+    const auto = el("option", "", vs.length ? "Automatic (" + (pickVoiceAuto(lang) || "none") + ")" : "No " + name + " voice on this device");
+    auto.value = "";
+    sel.appendChild(auto);
+    vs.filter(v => !NOVELTY.test(v.name)).forEach(v => {
+      const o = el("option", "", v.name);
+      o.value = v.name;
+      if(voiceChoice[lang] === v.name) o.selected = true;
+      sel.appendChild(o);
+    });
+    sel.onchange = () => {
+      if(sel.value) voiceChoice[lang] = sel.value; else delete voiceChoice[lang];
+      saveKey(VOICEKEY, voiceChoice);
+    };
+    row.appendChild(sel);
+    const tb = el("button", "btn sm", "▶ Test");
+    tb.onclick = () => say("Apple. Giraffe. Hello, I am Webby.", lang);
+    row.appendChild(tb);
+    root.appendChild(row);
+  });
+  root.appendChild(el("div", "t-small", "Better voices: on the iPad open Settings › Accessibility › Spoken Content › Voices › English, and download an Enhanced voice (for example Samantha for US, Daniel for UK). Then reload this page."));
 
   root.appendChild(el("div", "t-h", "Printable worksheets"));
   const r2 = el("div", "t-row");
@@ -1346,8 +1549,14 @@ document.getElementById("navHome").onclick = () => setMode("home");
 document.getElementById("navStory").onclick = () => setMode("story");
 document.getElementById("navAbc").onclick = () => setMode("abc");
 
-if("speechSynthesis" in window){ speechSynthesis.onvoiceschanged = refreshAccents; }
+if("speechSynthesis" in window){
+  speechSynthesis.onvoiceschanged = () => {
+    refreshAccents();
+    if(!document.getElementById("teachPanel").classList.contains("hidden") && !rec) renderTeacher();
+  };
+}
 renderAbc();
+loadRecorded();
 renderStory();
 renderHome();
 setMode("home");
